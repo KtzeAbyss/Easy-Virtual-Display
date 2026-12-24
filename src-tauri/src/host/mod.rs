@@ -593,7 +593,7 @@ mod tests {
 
     #[tokio::test]
     async fn initial_rpc_snapshot_is_broadcast_before_startup_completes() {
-        let backend = StdioJsonRpcBackend::new(Arc::new(|| dev_command()), empty_host_snapshot());
+        let backend = StdioJsonRpcBackend::new(Arc::new(dev_command), empty_host_snapshot());
         let seen = Arc::new(std::sync::Mutex::new(None));
         let seen_by_broadcaster = Arc::clone(&seen);
         backend.set_snapshot_broadcaster(Arc::new(move |session_id, snapshot| {
@@ -612,7 +612,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires `npm run build:native` first (slow; opt-in)"]
     async fn end_to_end_get_snapshot_against_real_dotnet_host() {
-        let backend = StdioJsonRpcBackend::new(Arc::new(|| dev_command()), empty_host_snapshot());
+        let backend = StdioJsonRpcBackend::new(Arc::new(dev_command), empty_host_snapshot());
         backend.start().await.expect("start should succeed");
         let snap = backend.get_snapshot().await.expect("get_snapshot");
         assert!(!snap.driver_version.is_empty());

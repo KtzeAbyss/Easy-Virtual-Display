@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -59,7 +59,7 @@ pub fn create() -> Arc<dyn Elevator> {
 }
 
 /// Reads stdout/stderr temp files written by the elevated process. Missing file → empty.
-pub(crate) async fn read_optional(path: &PathBuf) -> String {
+pub(crate) async fn read_optional(path: &Path) -> String {
     fs::read_to_string(path).await.unwrap_or_default()
 }
 
@@ -184,7 +184,7 @@ mod windows_impl {
         })
     }
 
-    async fn spawn_wrapper(wrapper_script: &PathBuf) -> std::io::Result<(i32, String)> {
+    async fn spawn_wrapper(wrapper_script: &Path) -> std::io::Result<(i32, String)> {
         let mut child = Command::new(POWERSHELL)
             .args([
                 "-NoProfile",
@@ -213,7 +213,7 @@ mod windows_impl {
         Ok((exit_code, stderr_buf))
     }
 
-    fn build_elevated_script(config_path: &PathBuf) -> String {
+    fn build_elevated_script(config_path: &Path) -> String {
         let p = config_path.to_string_lossy();
         format!(
             "$ErrorActionPreference = 'Stop'\n\
@@ -255,7 +255,7 @@ mod windows_impl {
         )
     }
 
-    fn build_wrapper_script(elevated_script: &PathBuf) -> String {
+    fn build_wrapper_script(elevated_script: &Path) -> String {
         let p = elevated_script.to_string_lossy();
         format!(
             "$ErrorActionPreference = 'Stop'\n\

@@ -130,14 +130,8 @@ impl BackendState {
         }
 
         // Otherwise it's a response. Match by id.
-        let id = match payload.get("id").and_then(|v| v.as_i64()) {
-            Some(id) => id,
-            None => return None,
-        };
-
-        let Some(tx) = self.pending.remove(&id) else {
-            return None;
-        };
+        let id = payload.get("id").and_then(|v| v.as_i64())?;
+        let tx = self.pending.remove(&id)?;
 
         if let Some(err_payload) = payload.get("error") {
             let _ = tx.send(Err(parse_rpc_error(err_payload)));

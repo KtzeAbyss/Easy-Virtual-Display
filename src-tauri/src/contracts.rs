@@ -158,7 +158,7 @@ pub struct RemoveDisplayInput {
     pub index: Option<i32>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppSettingsPatch {
     pub launch_on_login: Option<bool>,
@@ -168,20 +168,6 @@ pub struct AppSettingsPatch {
     pub keep_screen_on: Option<bool>,
     pub theme: Option<AppTheme>,
     pub language: Option<AppLanguage>,
-}
-
-impl Default for AppSettingsPatch {
-    fn default() -> Self {
-        Self {
-            launch_on_login: None,
-            close_to_tray: None,
-            start_minimized: None,
-            fallback_display: None,
-            keep_screen_on: None,
-            theme: None,
-            language: None,
-        }
-    }
 }
 
 pub fn default_app_settings() -> AppSettings {
