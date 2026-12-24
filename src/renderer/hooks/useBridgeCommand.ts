@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { EASY_VIRTUAL_DISPLAY_ERROR_CODES, type EasyVirtualDisplayErrorCode } from '../../shared'
 
 export function useBridgeCommand<TInput = void>(
-  fn: (input: TInput) => Promise<void>,
+  fn: (input: TInput) => Promise<void>
 ): UseMutationResult<void, unknown, TInput> {
   const { t } = useTranslation()
 

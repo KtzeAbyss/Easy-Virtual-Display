@@ -38,11 +38,7 @@ impl StderrRing {
     }
 
     pub fn joined(&self) -> String {
-        self.lines
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("\n")
+        self.lines.iter().cloned().collect::<Vec<_>>().join("\n")
     }
 
     #[cfg(test)]

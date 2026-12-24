@@ -134,7 +134,10 @@ mod windows_impl {
         }
 
         let result = spawn_wrapper(&paths.wrapper_script).await;
-        let exit_code = result.as_ref().map(|r| r.0).unwrap_or(ELEVATION_WRAPPER_FAILURE_EXIT_CODE);
+        let exit_code = result
+            .as_ref()
+            .map(|r| r.0)
+            .unwrap_or(ELEVATION_WRAPPER_FAILURE_EXIT_CODE);
         let shell_stderr = result.as_ref().map(|r| r.1.clone()).unwrap_or_default();
         let spawn_err = result.err();
 

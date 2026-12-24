@@ -13,6 +13,7 @@ use std::rc::Rc;
 use windows::core::{s, Interface, Result as WinResult};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D::Fxc::{D3DCompile, D3DCOMPILE_OPTIMIZATION_LEVEL3};
+use windows::Win32::Graphics::Direct3D::D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 use windows::Win32::Graphics::Direct3D::{ID3DBlob, D3D_DRIVER_TYPE_HARDWARE};
 use windows::Win32::Graphics::Direct3D11::{
     D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader,
@@ -22,7 +23,6 @@ use windows::Win32::Graphics::Direct3D11::{
     D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_USAGE_DEFAULT,
     D3D11_VIEWPORT,
 };
-use windows::Win32::Graphics::Direct3D::D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_ALPHA_MODE_IGNORE, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
 };
@@ -100,7 +100,8 @@ impl Gpu {
         Ok(Self {
             device,
             context,
-            vertex_shader: vertex_shader.expect("CreateVertexShader returned success with no shader"),
+            vertex_shader: vertex_shader
+                .expect("CreateVertexShader returned success with no shader"),
             pixel_shader: pixel_shader.expect("CreatePixelShader returned success with no shader"),
             sampler: sampler.expect("CreateSamplerState returned success with no sampler"),
         })
@@ -262,7 +263,11 @@ impl Renderer {
         };
 
         let mut texture = None;
-        unsafe { self.gpu.device.CreateTexture2D(&desc, None, Some(&mut texture))? };
+        unsafe {
+            self.gpu
+                .device
+                .CreateTexture2D(&desc, None, Some(&mut texture))?
+        };
         let texture = texture.expect("CreateTexture2D returned success with no texture");
 
         let mut view = None;
@@ -354,7 +359,9 @@ fn create_swap_chain(
 
     let swap_chain = unsafe { factory.CreateSwapChainForHwnd(device, hwnd, &desc, None, None)? };
     // Alt is a normal key for the mirrored desktop — don't let DXGI eat Alt+Enter.
-    unsafe { let _ = factory.MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER); }
+    unsafe {
+        let _ = factory.MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER);
+    }
     Ok(swap_chain)
 }
 

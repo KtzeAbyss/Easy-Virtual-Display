@@ -46,8 +46,6 @@ describe('App', () => {
 
     renderWithI18n(<App />)
 
-    expect(
-      screen.getByText('.NET 8 Runtime (x64) is not installed')
-    ).toBeInTheDocument()
+    expect(screen.getByText('.NET 8 Runtime (x64) is not installed')).toBeInTheDocument()
   })
 })

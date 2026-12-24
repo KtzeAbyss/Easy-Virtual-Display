@@ -138,9 +138,9 @@ impl ViewerHost for WindowsViewerHost {
                 return Err(start_failed("The viewer thread has stopped."));
             }
         }
-        result
-            .recv_timeout(START_TIMEOUT)
-            .map_err(|_| start_failed("Timed out waiting for the display viewer window to start."))?
+        result.recv_timeout(START_TIMEOUT).map_err(|_| {
+            start_failed("Timed out waiting for the display viewer window to start.")
+        })?
     }
 
     fn close(&self, index: i32) {
@@ -170,7 +170,11 @@ impl ViewerHost for WindowsViewerHost {
     }
 
     fn open_indices(&self) -> Vec<i32> {
-        self.shared.open.lock().expect("viewer set poisoned").clone()
+        self.shared
+            .open
+            .lock()
+            .expect("viewer set poisoned")
+            .clone()
     }
 
     fn retain(&self, alive: &[i32]) {

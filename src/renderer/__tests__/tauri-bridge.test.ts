@@ -156,8 +156,8 @@ describe('subscribeSnapshot / onLanguageChanged — sync unsubscribe adapter', (
     const bridge = createTauriBridge()
     const received: Array<{ x: number }> = []
 
-    const unsub = bridge.subscribeSnapshot(
-      (snapshot) => received.push(snapshot as unknown as { x: number })
+    const unsub = bridge.subscribeSnapshot((snapshot) =>
+      received.push(snapshot as unknown as { x: number })
     )
     expect(typeof unsub).toBe('function')
     expect(runtime.listenCalls).toHaveLength(1)

@@ -58,7 +58,13 @@ pub fn setup(app: &AppHandle<Wry>) -> Result<(), Box<dyn std::error::Error>> {
     let lang = runtime.effective_language();
     let settings = runtime.settings_snapshot();
 
-    let show = MenuItem::with_id(app, TRAY_ITEM_SHOW, t_tray(lang, "show"), true, None::<&str>)?;
+    let show = MenuItem::with_id(
+        app,
+        TRAY_ITEM_SHOW,
+        t_tray(lang, "show"),
+        true,
+        None::<&str>,
+    )?;
     let add_display = MenuItem::with_id(
         app,
         TRAY_ITEM_ADD_DISPLAY,
@@ -89,7 +95,13 @@ pub fn setup(app: &AppHandle<Wry>) -> Result<(), Box<dyn std::error::Error>> {
         settings.launch_on_login,
         None::<&str>,
     )?;
-    let quit = MenuItem::with_id(app, TRAY_ITEM_QUIT, t_tray(lang, "quit"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(
+        app,
+        TRAY_ITEM_QUIT,
+        t_tray(lang, "quit"),
+        true,
+        None::<&str>,
+    )?;
 
     let sep_1 = PredefinedMenuItem::separator(app)?;
     let sep_2 = PredefinedMenuItem::separator(app)?;
@@ -175,7 +187,10 @@ pub fn refresh(runtime: &AppRuntime) {
     let _ = guard.quit.set_text(t_tray(lang, "quit"));
 
     let mut tooltip = if active_count > 0 {
-        format_template(t_tray(lang, "tooltip_active"), &[("count", &active_count.to_string())])
+        format_template(
+            t_tray(lang, "tooltip_active"),
+            &[("count", &active_count.to_string())],
+        )
     } else {
         t_tray(lang, "tooltip_inactive").to_string()
     };

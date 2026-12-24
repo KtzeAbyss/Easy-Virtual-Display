@@ -115,7 +115,10 @@ async fn post_driver_change(
     let settings = runtime.settings_snapshot();
     runtime.boundaries.sync_settings(&settings);
     tray::refresh(runtime);
-    runtime.boundaries.handle_snapshot(&snap.host, &settings).await;
+    runtime
+        .boundaries
+        .handle_snapshot(&snap.host, &settings)
+        .await;
     Ok(())
 }
 
@@ -153,7 +156,11 @@ async fn run_elevated_or_fail(
     } else {
         result.stderr.clone()
     };
-    Err(parse_serialized_error(&payload, fallback_code, fallback_message))
+    Err(parse_serialized_error(
+        &payload,
+        fallback_code,
+        fallback_message,
+    ))
 }
 
 async fn wait_for_config_snapshot(
@@ -296,7 +303,10 @@ mod tests {
         )
         .await
         .unwrap_err();
-        assert_eq!(err.code, EasyVirtualDisplayErrorCode::DriverInstallerMissing);
+        assert_eq!(
+            err.code,
+            EasyVirtualDisplayErrorCode::DriverInstallerMissing
+        );
         assert_eq!(err.message, "no installer");
     }
 

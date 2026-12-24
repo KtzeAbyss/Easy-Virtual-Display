@@ -20,9 +20,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, IsIconic, LoadCursorW, LoadIconW, PostMessageW, RegisterClassExW,
     SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, CS_HREDRAW,
     CS_VREDRAW, GWLP_USERDATA, HMENU, IDC_ARROW, IDI_APPLICATION, MINMAXINFO, SWP_NOACTIVATE,
-    SWP_NOZORDER, SW_RESTORE, SW_SHOW, WM_APP, WM_CLOSE, WM_DESTROY, WM_DPICHANGED,
-    WM_ERASEBKGND, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_NCDESTROY, WM_PAINT, WM_SIZE,
-    WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW,
+    SWP_NOZORDER, SW_RESTORE, SW_SHOW, WM_APP, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND,
+    WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_NCDESTROY, WM_PAINT, WM_SIZE, WNDCLASSEXW,
+    WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW,
 };
 
 use crate::errors::{EasyVirtualDisplayError, EasyVirtualDisplayErrorCode};
@@ -43,10 +43,7 @@ const MIN_CLIENT: (i32, i32) = (480, 270);
 const INITIAL_WORK_AREA_SHARE: f32 = 0.8;
 
 /// Build a viewer for `target` and show it. Runs on the UI thread.
-pub(super) fn create(
-    target: ViewerTarget,
-    gpu: Rc<Gpu>,
-) -> Result<HWND, EasyVirtualDisplayError> {
+pub(super) fn create(target: ViewerTarget, gpu: Rc<Gpu>) -> Result<HWND, EasyVirtualDisplayError> {
     let monitor = monitor::find_by_device_name(&target.device_name).ok_or_else(|| {
         EasyVirtualDisplayError::new(
             EasyVirtualDisplayErrorCode::DisplayNotFound,
@@ -147,7 +144,9 @@ struct ViewerState {
 enum FrameAction {
     None,
     /// The mirrored display changed resolution; `rect` is its new desktop rectangle.
-    Resized { rect: Option<RECT> },
+    Resized {
+        rect: Option<RECT>,
+    },
     Close,
 }
 
@@ -439,15 +438,12 @@ fn register_class(instance: HINSTANCE) -> windows::core::Result<()> {
 /// at that scale — a 1080p display on a 200% 4K screen asks for 3840×2160, just like any
 /// other DPI-aware window — then shrinks to fit the work area.
 fn initial_client_size(content: (u32, u32), work: RECT, scale: f32) -> (i32, i32) {
-    let max_w = ((work.right - work.left) as f32 * INITIAL_WORK_AREA_SHARE)
-        .max(MIN_CLIENT.0 as f32);
-    let max_h = ((work.bottom - work.top) as f32 * INITIAL_WORK_AREA_SHARE)
-        .max(MIN_CLIENT.1 as f32);
+    let max_w =
+        ((work.right - work.left) as f32 * INITIAL_WORK_AREA_SHARE).max(MIN_CLIENT.0 as f32);
+    let max_h =
+        ((work.bottom - work.top) as f32 * INITIAL_WORK_AREA_SHARE).max(MIN_CLIENT.1 as f32);
     let (content_w, content_h) = (content.0.max(1) as f32, content.1.max(1) as f32);
-    let scale = scale
-        .max(1.0)
-        .min(max_w / content_w)
-        .min(max_h / content_h);
+    let scale = scale.max(1.0).min(max_w / content_w).min(max_h / content_h);
     (
         ((content_w * scale) as i32).max(MIN_CLIENT.0),
         ((content_h * scale) as i32).max(MIN_CLIENT.1),

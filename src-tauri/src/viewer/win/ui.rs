@@ -22,8 +22,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, PostMessageW,
-    RegisterClassExW, SetForegroundWindow, TranslateMessage, HMENU, HWND_MESSAGE, MSG, WM_APP,
-    WM_HOTKEY, WM_TIMER, WNDCLASSEXW, WINDOW_EX_STYLE, WINDOW_STYLE,
+    RegisterClassExW, SetForegroundWindow, TranslateMessage, HMENU, HWND_MESSAGE, MSG,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_HOTKEY, WM_TIMER, WNDCLASSEXW,
 };
 
 use crate::errors::EasyVirtualDisplayError;

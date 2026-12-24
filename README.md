@@ -18,7 +18,7 @@ It builds on the early concept of [nomi-san/parsec-vdd](https://github.com/nomi-
 - **Custom resolution modes** — define up to 5 custom modes the driver should advertise.
 - **GPU targeting** — pin virtual displays to a specific parent GPU (Auto / NVIDIA / AMD).
 - **At-a-glance status** — driver state, driver version, max displays, and active display count.
-- **Smart behaviors** — launch on login, close-to-tray, start in tray, *keep screen on* while a display is active, and a *fallback display* that auto-appears when no display is active.
+- **Smart behaviors** — launch on login, close-to-tray, start in tray, _keep screen on_ while a display is active, and a _fallback display_ that auto-appears when no display is active.
 - **Command line** — `evdctl` adds and removes displays from scripts, e.g. as Sunshine prep commands.
 - **Polished UX** — light / dark / system themes and an English / 简体中文 interface.
 
@@ -38,12 +38,12 @@ Run `evdctl` as the same Windows user as the app; running it elevated is fine.
 
 ### Sunshine
 
-To get a virtual display only while streaming, add a command preparation (globally under *General*, or per application) in the Sunshine web UI:
+To get a virtual display only while streaming, add a command preparation (globally under _General_, or per application) in the Sunshine web UI:
 
-| | Command |
-| --- | --- |
-| Do | `"C:\Users\<you>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" ensure --key sunshine --wait` |
-| Undo | `"C:\Users\<you>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" release --key sunshine` |
+|      | Command                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------- |
+| Do   | `"C:\Users\<you>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" ensure --key sunshine --wait` |
+| Undo | `"C:\Users\<you>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" release --key sunshine`       |
 
 `evdctl` only adds and removes the display. To stream it, or to make it the primary display, use Sunshine's own display settings or another tool.
 
@@ -51,11 +51,11 @@ To get a virtual display only while streaming, add a command preparation (global
 
 Easy Virtual Display is split into three cooperating layers:
 
-| Layer | Tech | Responsibility |
-| --- | --- | --- |
-| **Shell** | Tauri 2 (Rust) + system WebView2 | Window, system tray, OS integrations (autostart, keep-awake, fallback display), driver lifecycle, and privilege elevation. |
-| **Renderer** | React 19 + TypeScript (Vite) | The desktop UI — TanStack Query, react-hook-form + Zod, Tailwind CSS, Radix primitives, and i18next. |
-| **Native host** | .NET (C#) | Talks to the virtual display driver over `DeviceIoControl` / SetupAPI / CfgMgr32 and exposes it to the shell via a stdio JSON-RPC protocol, and to `evdctl` via a named pipe. |
+| Layer           | Tech                             | Responsibility                                                                                                                                                                |
+| --------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Shell**       | Tauri 2 (Rust) + system WebView2 | Window, system tray, OS integrations (autostart, keep-awake, fallback display), driver lifecycle, and privilege elevation.                                                    |
+| **Renderer**    | React 19 + TypeScript (Vite)     | The desktop UI — TanStack Query, react-hook-form + Zod, Tailwind CSS, Radix primitives, and i18next.                                                                          |
+| **Native host** | .NET (C#)                        | Talks to the virtual display driver over `DeviceIoControl` / SetupAPI / CfgMgr32 and exposes it to the shell via a stdio JSON-RPC protocol, and to `evdctl` via a named pipe. |
 
 Shared TypeScript contracts in `src/shared` keep the renderer and shell in lock-step. Privileged actions (install/uninstall the driver, write custom modes) are routed through a dedicated elevated host invocation so the main app never runs with more rights than it needs.
 

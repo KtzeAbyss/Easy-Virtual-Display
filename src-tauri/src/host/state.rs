@@ -5,9 +5,7 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::contracts::HostSnapshot;
-use crate::errors::{
-    parse_rpc_error, EasyVirtualDisplayError, EasyVirtualDisplayErrorCode,
-};
+use crate::errors::{parse_rpc_error, EasyVirtualDisplayError, EasyVirtualDisplayErrorCode};
 
 use super::stderr_ring::StderrRing;
 
@@ -177,7 +175,11 @@ impl BackendState {
     }
 
     /// Convenience constructor for the "host process exited" rejection path.
-    pub fn make_exit_error(&self, code: Option<i32>, signal: Option<String>) -> EasyVirtualDisplayError {
+    pub fn make_exit_error(
+        &self,
+        code: Option<i32>,
+        signal: Option<String>,
+    ) -> EasyVirtualDisplayError {
         let mut details = crate::contracts::ErrorDetails::new();
         if let Some(code) = code {
             details.insert("code".into(), Value::Number(code.into()));
@@ -291,10 +293,7 @@ mod tests {
         // is keyed by id, but process_stdout_line short-circuits on session mismatch.
         let (tx, mut rx) = oneshot::channel::<RpcResult>();
         state.add_pending(42, tx);
-        let _ = state.process_stdout_line(
-            s1,
-            &ok_response(42, serde_json::Value::Null),
-        );
+        let _ = state.process_stdout_line(s1, &ok_response(42, serde_json::Value::Null));
         assert!(rx.try_recv().is_err()); // still pending
         assert!(state.pending.contains_key(&42));
     }

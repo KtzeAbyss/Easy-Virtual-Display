@@ -134,7 +134,10 @@ pub async fn apply_settings_patch(
     runtime.backend.start().await?;
     let snap = runtime.republish_snapshot(app);
     tray::refresh(runtime);
-    runtime.boundaries.handle_snapshot(&snap.host, &merged).await;
+    runtime
+        .boundaries
+        .handle_snapshot(&snap.host, &merged)
+        .await;
     Ok(())
 }
 

@@ -88,8 +88,7 @@ impl SystemBoundaries {
         impl KeepScreenOnBoundary for NoopKeepScreen {
             fn sync(&self, _enabled: bool) {}
         }
-        let add: AddDisplayCallback =
-            Arc::new(|| Box::pin(async move { Ok(()) }));
+        let add: AddDisplayCallback = Arc::new(|| Box::pin(async move { Ok(()) }));
         Self {
             launch_on_login: Arc::new(NoopLaunch),
             keep_screen_on: Arc::new(NoopKeepScreen),

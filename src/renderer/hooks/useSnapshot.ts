@@ -24,9 +24,7 @@ export function useSnapshot(): UseQueryResult<AppSnapshot> {
   useEffect(() => {
     const unsubscribe = window.easyVirtualDisplay.subscribeSnapshot((snapshot) => {
       startTransition(() => {
-        queryClient.setQueryData<AppSnapshot>(SNAPSHOT_QUERY_KEY, (held) =>
-          latest(snapshot, held)
-        )
+        queryClient.setQueryData<AppSnapshot>(SNAPSHOT_QUERY_KEY, (held) => latest(snapshot, held))
       })
     })
     return unsubscribe

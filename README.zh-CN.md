@@ -38,12 +38,12 @@ key 保证 `release` 只移除对应 `ensure` 添加的那块显示器，不会�
 
 ### Sunshine
 
-如果只想在串流时才有虚拟显示器，可在 Sunshine 网页界面里添加准备命令（全局设置在 *General* 中，也可以按应用单独设置）：
+如果只想在串流时才有虚拟显示器，可在 Sunshine 网页界面里添加准备命令（全局设置在 _General_ 中，也可以按应用单独设置）：
 
-| | 命令 |
-| --- | --- |
-| Do | `"C:\Users\<你的用户名>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" ensure --key sunshine --wait` |
-| Undo | `"C:\Users\<你的用户名>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" release --key sunshine` |
+|      | 命令                                                                                               |
+| ---- | -------------------------------------------------------------------------------------------------- |
+| Do   | `"C:\Users\<你的用户名>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" ensure --key sunshine --wait` |
+| Undo | `"C:\Users\<你的用户名>\AppData\Local\EasyVirtualDisplay\evdctl.cmd" release --key sunshine`       |
 
 `evdctl` 只负责添加和移除显示器。要串流这块显示器或把它设为主显示器，请使用 Sunshine 自身的显示器设置或其他工具。
 
@@ -51,11 +51,11 @@ key 保证 `release` 只移除对应 `ensure` 添加的那块显示器，不会�
 
 Easy Virtual Display 由三个协同工作的层次组成：
 
-| 层次 | 技术 | 职责 |
-| --- | --- | --- |
-| **外壳** | Tauri 2（Rust）+ 系统 WebView2 | 窗口、系统托盘、系统集成（自启、防休眠、兜底显示器）、驱动生命周期与权限提升。 |
-| **渲染层** | React 19 + TypeScript（Vite） | 桌面界面——TanStack Query、react-hook-form + Zod、Tailwind CSS、Radix 组件与 i18next。 |
-| **原生宿主** | .NET（C#） | 通过 `DeviceIoControl` / SetupAPI / CfgMgr32 与虚拟显示驱动通信，并经由 stdio JSON-RPC 协议暴露给外壳、经由命名管道暴露给 `evdctl`。 |
+| 层次         | 技术                           | 职责                                                                                                                                 |
+| ------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **外壳**     | Tauri 2（Rust）+ 系统 WebView2 | 窗口、系统托盘、系统集成（自启、防休眠、兜底显示器）、驱动生命周期与权限提升。                                                       |
+| **渲染层**   | React 19 + TypeScript（Vite）  | 桌面界面——TanStack Query、react-hook-form + Zod、Tailwind CSS、Radix 组件与 i18next。                                                |
+| **原生宿主** | .NET（C#）                     | 通过 `DeviceIoControl` / SetupAPI / CfgMgr32 与虚拟显示驱动通信，并经由 stdio JSON-RPC 协议暴露给外壳、经由命名管道暴露给 `evdctl`。 |
 
 `src/shared` 中共享的 TypeScript 契约让渲染层与外壳保持严格同步。需要提权的操作（安装/卸载驱动、写入自定义模式）会被路由到专门的提权宿主调用——主程序本身始终以最小权限运行，绝不多取一分。
 

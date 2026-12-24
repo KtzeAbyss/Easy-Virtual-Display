@@ -237,7 +237,10 @@ mod tests {
             EasyVirtualDisplayErrorCode::DriverError,
             "fallback",
         );
-        assert_eq!(err.code, EasyVirtualDisplayErrorCode::DriverInstallerMissing);
+        assert_eq!(
+            err.code,
+            EasyVirtualDisplayErrorCode::DriverInstallerMissing
+        );
         assert_eq!(err.message, "Missing installer");
     }
 

@@ -28,7 +28,7 @@ function LoadingScreen(): React.JSX.Element {
 
 function ConnectionErrorScreen({
   onRetry,
-  error,
+  error
 }: {
   onRetry: () => void
   error?: unknown

@@ -92,10 +92,7 @@ export function TitleBar({
           mousedown lands on this element itself, which would leave the logo, title text and
           spacer un-draggable. Interactive children (theme buttons, window controls) opt out
           explicitly via `data-tauri-drag-region="false"`. */}
-      <div
-        className="flex items-center gap-3 pl-4 pr-0 py-3"
-        data-tauri-drag-region="deep"
-      >
+      <div className="flex items-center gap-3 pl-4 pr-0 py-3" data-tauri-drag-region="deep">
         <div className="flex items-center gap-2">
           <div className="flex h-6 w-6 items-center justify-center rounded bg-primary/15">
             <Monitor className="w-3.5 h-3.5 text-primary" />

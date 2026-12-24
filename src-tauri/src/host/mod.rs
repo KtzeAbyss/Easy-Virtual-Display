@@ -287,7 +287,8 @@ impl StdioJsonRpcBackend {
 
     pub async fn add_display(self: &Arc<Self>) -> Result<(), EasyVirtualDisplayError> {
         self.start().await?;
-        self.invoke_rpc::<Value>(ADD_DISPLAY_RPC_METHOD, None).await?;
+        self.invoke_rpc::<Value>(ADD_DISPLAY_RPC_METHOD, None)
+            .await?;
         Ok(())
     }
 
@@ -490,11 +491,7 @@ async fn reader_task(
     }
 }
 
-async fn stderr_task(
-    stderr: ChildStderr,
-    state: Arc<Mutex<BackendState>>,
-    session_id: u64,
-) {
+async fn stderr_task(stderr: ChildStderr, state: Arc<Mutex<BackendState>>, session_id: u64) {
     let mut reader = BufReader::new(stderr);
     let mut buf = String::new();
     loop {
@@ -574,7 +571,8 @@ mod tests {
             .parent()
             .unwrap()
             .to_path_buf();
-        let csproj = project_root.join("native/EasyVirtualDisplay.Host/EasyVirtualDisplay.Host.csproj");
+        let csproj =
+            project_root.join("native/EasyVirtualDisplay.Host/EasyVirtualDisplay.Host.csproj");
         let mut env = std::collections::HashMap::new();
         env.insert("DOTNET_CLI_TELEMETRY_OPTOUT".into(), "1".into());
         env.insert("DOTNET_NOLOGO".into(), "1".into());
@@ -614,10 +612,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires `npm run build:native` first (slow; opt-in)"]
     async fn end_to_end_get_snapshot_against_real_dotnet_host() {
-        let backend = StdioJsonRpcBackend::new(
-            Arc::new(|| dev_command()),
-            empty_host_snapshot(),
-        );
+        let backend = StdioJsonRpcBackend::new(Arc::new(|| dev_command()), empty_host_snapshot());
         backend.start().await.expect("start should succeed");
         let snap = backend.get_snapshot().await.expect("get_snapshot");
         assert!(!snap.driver_version.is_empty());

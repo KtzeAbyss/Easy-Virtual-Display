@@ -40,11 +40,7 @@ fn bundle_for(lang: EffectiveLanguage) -> &'static ShellLocale {
     }
 }
 
-fn lookup<'a>(
-    lang: EffectiveLanguage,
-    namespace: &'static str,
-    key: &str,
-) -> Option<&'a str> {
+fn lookup<'a>(lang: EffectiveLanguage, namespace: &'static str, key: &str) -> Option<&'a str> {
     let bundle = bundle_for(lang);
     let table = match namespace {
         "tray" => &bundle.tray,
