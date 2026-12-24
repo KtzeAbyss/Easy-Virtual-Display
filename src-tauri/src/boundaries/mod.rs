@@ -43,8 +43,8 @@ impl SystemBoundaries {
                 return;
             };
             runtime.set_fallback_error(error);
-            let snapshot = runtime.republish_snapshot(&error_handle);
-            crate::tray::refresh(&snapshot);
+            runtime.republish_snapshot(&error_handle);
+            crate::tray::refresh(runtime.inner());
         });
 
         Self {

@@ -38,6 +38,8 @@ struct PublishedHost {
     /// Stamp of the last composed [`AppSnapshot`]. Command replies and events reach the
     /// renderer over separate channels, so it keeps whichever copy carries the higher stamp.
     seq: u64,
+    /// Why the host has not come up yet; void once it has published anything.
+    start_error: Option<EasyVirtualDisplayErrorCode>,
 }
 
 impl PublishedHost {
@@ -49,7 +51,16 @@ impl PublishedHost {
         }
         self.session_id = session_id;
         self.snapshot = snapshot;
+        self.start_error = None;
         true
+    }
+
+    /// Another caller's retry may already have brought the host up, so a late report of
+    /// the first failure must not stick.
+    fn record_start_error(&mut self, code: EasyVirtualDisplayErrorCode) {
+        if self.session_id == 0 {
+            self.start_error = Some(code);
+        }
     }
 }
 
@@ -77,6 +88,7 @@ impl AppRuntime {
                 session_id: 0,
                 snapshot: empty_host_snapshot(),
                 seq: 0,
+                start_error: None,
             }),
         }
     }
@@ -153,6 +165,22 @@ impl AppRuntime {
             open_viewers: self.viewers.open_indices(),
             fallback_error: *self.fallback_error.lock().expect("fallback error poisoned"),
         }
+    }
+
+    pub fn record_host_start_error(&self, code: EasyVirtualDisplayErrorCode) {
+        self.published_host
+            .lock()
+            .expect("published host poisoned")
+            .record_start_error(code);
+    }
+
+    /// Set only while the host has never come up; the renderer learns of the same failure
+    /// from its own `getSnapshot` call.
+    pub fn host_start_error(&self) -> Option<EasyVirtualDisplayErrorCode> {
+        self.published_host
+            .lock()
+            .expect("published host poisoned")
+            .start_error
     }
 
     /// Carried into every composed snapshot until the fallback boundary clears it.
@@ -295,11 +323,28 @@ mod tests {
     }
 
     #[test]
+    fn host_start_error_lasts_until_the_host_publishes() {
+        let rt = build_runtime();
+        let code = EasyVirtualDisplayErrorCode::DotnetRuntimeMissing;
+        rt.record_host_start_error(code);
+        assert_eq!(rt.host_start_error(), Some(code));
+
+        let mut host = empty_host_snapshot();
+        host.revision = 1;
+        assert!(rt.published_host.lock().unwrap().accept(1, host));
+        assert_eq!(rt.host_start_error(), None);
+
+        rt.record_host_start_error(code);
+        assert_eq!(rt.host_start_error(), None);
+    }
+
+    #[test]
     fn published_host_orders_revisions_within_each_session() {
         let mut published = PublishedHost {
             session_id: 1,
             snapshot: empty_host_snapshot(),
             seq: 0,
+            start_error: None,
         };
         let mut revision_two = empty_host_snapshot();
         revision_two.revision = 2;

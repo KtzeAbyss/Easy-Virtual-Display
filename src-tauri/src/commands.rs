@@ -133,7 +133,7 @@ pub async fn apply_settings_patch(
     // published state so every consumer sees the same host snapshot.
     runtime.backend.start().await?;
     let snap = runtime.republish_snapshot(app);
-    tray::refresh(&snap);
+    tray::refresh(runtime);
     runtime.boundaries.handle_snapshot(&snap.host, &merged).await;
     Ok(())
 }

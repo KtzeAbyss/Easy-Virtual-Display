@@ -10,6 +10,9 @@
 //!   launch_on_login   → toggle AppSettings.launchOnLogin via update_settings
 //!   quit              → quit::request_quit flow (with confirmation dialog if displays active)
 //!
+//! A failed action is reported in a dialog: the window is usually hidden, so nothing else
+//! would tell the user why their click did nothing.
+//!
 //! Tray icon left-click also shows the main window (parity with `src/main/tray.ts:64`).
 
 use std::sync::Mutex;
@@ -18,11 +21,13 @@ use once_cell::sync::OnceCell;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use crate::app_state::AppRuntime;
-use crate::contracts::{AppLanguage, AppSnapshot, AppSettingsPatch};
+use crate::contracts::{AppLanguage, AppSettingsPatch};
+use crate::errors::EasyVirtualDisplayError;
 use crate::quit;
-use crate::shell_locales::{format_template, t_tray};
+use crate::shell_locales::{format_template, t_error, t_tray};
 
 pub const TRAY_ITEM_SHOW: &str = "tray_show";
 pub const TRAY_ITEM_ADD_DISPLAY: &str = "tray_add_display";
@@ -133,10 +138,10 @@ pub fn setup(app: &AppHandle<Wry>) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Re-render menu labels, checkbox state, enabled state and tooltip from the snapshot.
-/// Called from the snapshot broadcaster (host snapshot arrived) and from update_settings
-/// (settings or language changed).
-pub fn refresh(snapshot: &AppSnapshot) {
+/// Re-render menu labels, checkbox state, enabled state and tooltip from the current
+/// state. Called when a host snapshot arrives, the host fails to start, or settings or
+/// language change.
+pub fn refresh(runtime: &AppRuntime) {
     let Some(cell) = HANDLES.get() else {
         return;
     };
@@ -144,6 +149,8 @@ pub fn refresh(snapshot: &AppSnapshot) {
         return;
     };
 
+    // Read under the lock so the last refresh to run always shows the newest state.
+    let snapshot = runtime.current_snapshot();
     let lang = snapshot.effective_language;
     let active_count = snapshot.host.displays.iter().filter(|d| d.active).count();
 
@@ -175,6 +182,10 @@ pub fn refresh(snapshot: &AppSnapshot) {
     if snapshot.fallback_error.is_some() {
         tooltip.push('\n');
         tooltip.push_str(t_tray(lang, "tooltip_fallback_failed"));
+    }
+    if let Some(code) = runtime.host_start_error() {
+        tooltip.push('\n');
+        tooltip.push_str(t_error(lang, code));
     }
     let _ = guard.tray.set_tooltip(Some(tooltip));
 
@@ -222,7 +233,9 @@ fn spawn_add_display(app: AppHandle<Wry>) {
         let Some(runtime) = app.try_state::<AppRuntime>() else {
             return;
         };
-        let _ = runtime.backend.add_display().await;
+        if let Err(e) = runtime.backend.add_display().await {
+            show_failure(&app, runtime.inner(), "add_display", &e);
+        }
     });
 }
 
@@ -231,13 +244,15 @@ fn spawn_remove_last(app: AppHandle<Wry>) {
         let Some(runtime) = app.try_state::<AppRuntime>() else {
             return;
         };
-        let _ = runtime.backend.remove_display(None).await;
+        if let Err(e) = runtime.backend.remove_display(None).await {
+            show_failure(&app, runtime.inner(), "remove_last_display", &e);
+        }
     });
 }
 
 fn spawn_toggle_keep_screen_on(app: AppHandle<Wry>) {
     tauri::async_runtime::spawn(async move {
-        toggle_setting(&app, |patch, current| {
+        toggle_setting(&app, "keep_screen_on", |patch, current| {
             patch.keep_screen_on = Some(!current.keep_screen_on);
         })
         .await;
@@ -246,7 +261,7 @@ fn spawn_toggle_keep_screen_on(app: AppHandle<Wry>) {
 
 fn spawn_toggle_launch_on_login(app: AppHandle<Wry>) {
     tauri::async_runtime::spawn(async move {
-        toggle_setting(&app, |patch, current| {
+        toggle_setting(&app, "launch_on_login", |patch, current| {
             patch.launch_on_login = Some(!current.launch_on_login);
         })
         .await;
@@ -255,7 +270,7 @@ fn spawn_toggle_launch_on_login(app: AppHandle<Wry>) {
 
 /// Common path for the two boolean tray toggles. Goes through the same settings path as
 /// the renderer; on failure the menu re-syncs, undoing the checkbox's own toggle.
-async fn toggle_setting<F>(app: &AppHandle<Wry>, build_patch: F)
+async fn toggle_setting<F>(app: &AppHandle<Wry>, item: &str, build_patch: F)
 where
     F: FnOnce(&mut AppSettingsPatch, &crate::contracts::AppSettings),
 {
@@ -265,10 +280,48 @@ where
     let mut patch = AppSettingsPatch::default();
     build_patch(&mut patch, &runtime.settings_snapshot());
 
-    if crate::commands::apply_settings_patch(app, runtime.inner(), patch)
-        .await
-        .is_err()
-    {
-        refresh(&runtime.current_snapshot());
+    if let Err(e) = crate::commands::apply_settings_patch(app, runtime.inner(), patch).await {
+        refresh(runtime.inner());
+        show_failure(app, runtime.inner(), item, &e);
+    }
+}
+
+/// `item` is the locale key of the menu item that was clicked; its label is the title.
+fn show_failure(
+    app: &AppHandle<Wry>,
+    runtime: &AppRuntime,
+    item: &str,
+    error: &EasyVirtualDisplayError,
+) {
+    // The dialog must stay reachable if a viewer grabbed the pointer in the meantime.
+    runtime.viewers.release_input();
+    let lang = runtime.effective_language();
+    app.dialog()
+        .message(t_error(lang, error.code))
+        .title(t_tray(lang, item))
+        .kind(MessageDialogKind::Error)
+        .show(|_| {});
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contracts::EffectiveLanguage;
+    use crate::errors::EasyVirtualDisplayErrorCode;
+
+    /// Windows cuts the tooltip of an icon like ours at 63 characters.
+    #[test]
+    fn failure_tooltips_fit() {
+        for lang in [EffectiveLanguage::En, EffectiveLanguage::ZhCn] {
+            for line in [
+                t_tray(lang, "tooltip_fallback_failed"),
+                t_error(lang, EasyVirtualDisplayErrorCode::DotnetRuntimeMissing),
+                t_error(lang, EasyVirtualDisplayErrorCode::NativeHostUnavailable),
+                t_error(lang, EasyVirtualDisplayErrorCode::DriverError),
+            ] {
+                let tooltip = format!("{}\n{line}", t_tray(lang, "tooltip_inactive"));
+                assert!(tooltip.encode_utf16().count() <= 63, "{tooltip}");
+            }
+        }
     }
 }

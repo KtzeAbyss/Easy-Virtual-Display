@@ -8,6 +8,7 @@ use once_cell::sync::Lazy;
 use serde::Deserialize;
 
 use crate::contracts::EffectiveLanguage;
+use crate::errors::EasyVirtualDisplayErrorCode;
 
 const EN_SHELL: &str = include_str!("../../src/shared/locales/en/shell.json");
 const ZH_SHELL: &str = include_str!("../../src/shared/locales/zh-CN/shell.json");
@@ -16,6 +17,8 @@ const ZH_SHELL: &str = include_str!("../../src/shared/locales/zh-CN/shell.json")
 struct ShellLocale {
     tray: HashMap<String, String>,
     common: HashMap<String, String>,
+    /// Keyed by error code.
+    errors: HashMap<String, String>,
     /// Captions for the native display-viewer windows (`src-tauri/src/viewer`).
     viewer: HashMap<String, String>,
 }
@@ -46,6 +49,7 @@ fn lookup<'a>(
     let table = match namespace {
         "tray" => &bundle.tray,
         "common" => &bundle.common,
+        "errors" => &bundle.errors,
         "viewer" => &bundle.viewer,
         _ => return None,
     };
@@ -67,6 +71,11 @@ pub fn t_tray(lang: EffectiveLanguage, key: &str) -> &'static str {
 
 pub fn t_common(lang: EffectiveLanguage, key: &str) -> &'static str {
     t(lang, "common", key)
+}
+
+pub fn t_error(lang: EffectiveLanguage, code: EasyVirtualDisplayErrorCode) -> &'static str {
+    let key = serde_json::to_value(code).unwrap_or_default();
+    t(lang, "errors", key.as_str().unwrap_or_default())
 }
 
 pub fn t_viewer(lang: EffectiveLanguage, key: &str) -> &'static str {
@@ -114,6 +123,16 @@ mod tests {
         let tpl = t_tray(EffectiveLanguage::En, "tooltip_active");
         let rendered = format_template(tpl, &[("count", "3")]);
         assert_eq!(rendered, "Easy Virtual Display (3 active)");
+    }
+
+    #[test]
+    fn error_messages_are_looked_up_by_code() {
+        let code = EasyVirtualDisplayErrorCode::DriverNotInstalled;
+        assert_eq!(
+            t_error(EffectiveLanguage::En, code),
+            "Driver is not installed"
+        );
+        assert_eq!(t_error(EffectiveLanguage::ZhCn, code), "驱动未安装");
     }
 
     #[test]

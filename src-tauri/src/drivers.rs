@@ -84,8 +84,8 @@ pub async fn apply_admin_config(
 
     wait_for_config_snapshot(runtime, &input).await?;
 
-    let snap = runtime.republish_snapshot(app);
-    tray::refresh(&snap);
+    runtime.republish_snapshot(app);
+    tray::refresh(runtime);
     Ok(())
 }
 
@@ -114,7 +114,7 @@ async fn post_driver_change(
 
     let settings = runtime.settings_snapshot();
     runtime.boundaries.sync_settings(&settings);
-    tray::refresh(&snap);
+    tray::refresh(runtime);
     runtime.boundaries.handle_snapshot(&snap.host, &settings).await;
     Ok(())
 }

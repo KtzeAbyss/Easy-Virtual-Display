@@ -118,7 +118,7 @@ pub fn run() {
                 else {
                     return;
                 };
-                tray::refresh(&snapshot);
+                tray::refresh(runtime.inner());
 
                 let host_clone = snapshot.host.clone();
                 let settings = snapshot.settings.clone();
@@ -163,8 +163,8 @@ pub fn run() {
             }
 
             // Start the host now rather than waiting for the renderer's first getSnapshot,
-            // so fallback display and the tray work with the window hidden. A failure is
-            // retried, and surfaced, by the renderer's getSnapshot once the window opens.
+            // so fallback display and the tray work with the window hidden. A failure shows
+            // in the tray tooltip until a later start, e.g. the renderer's, succeeds.
             let start_handle = app_handle.clone();
             tauri::async_runtime::spawn(async move {
                 let Some(runtime) = start_handle.try_state::<AppRuntime>() else {
@@ -172,6 +172,8 @@ pub fn run() {
                 };
                 if let Err(e) = runtime.backend.start().await {
                     eprintln!("native host failed to start: {e}");
+                    runtime.record_host_start_error(e.code);
+                    tray::refresh(runtime.inner());
                 }
             });
 

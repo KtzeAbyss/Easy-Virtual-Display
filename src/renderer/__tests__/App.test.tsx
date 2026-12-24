@@ -47,7 +47,7 @@ describe('App', () => {
     renderWithI18n(<App />)
 
     expect(
-      screen.getByText('Microsoft .NET 8 Runtime (x64) is required to start the bundled native host')
+      screen.getByText('.NET 8 Runtime (x64) is not installed')
     ).toBeInTheDocument()
   })
 })
