@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Actions are pinned to commits, so they only move when something bumps them.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
