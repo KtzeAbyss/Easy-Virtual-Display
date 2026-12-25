@@ -39,7 +39,7 @@ describe('App', () => {
   it('shows the localized runtime-missing message on startup failure', () => {
     mockUseSnapshot.mockReturnValue({
       data: undefined,
-      error: { code: 'dotnet_runtime_missing' },
+      error: { code: 'native_host_unavailable' },
       isLoading: false,
       isError: true,
       refetch: vi.fn()
@@ -47,7 +47,7 @@ describe('App', () => {
 
     renderWithI18n(<App />)
 
-    expect(screen.getByText('.NET 8 Runtime (x64) is not installed')).toBeInTheDocument()
+    expect(screen.getByText('Native host is unavailable')).toBeInTheDocument()
   })
 
   it('offers a retry instead of stale state once the host is down', () => {

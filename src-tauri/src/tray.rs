@@ -330,7 +330,6 @@ mod tests {
         for lang in [EffectiveLanguage::En, EffectiveLanguage::ZhCn] {
             for line in [
                 t_tray(lang, "tooltip_fallback_failed"),
-                t_error(lang, EasyVirtualDisplayErrorCode::DotnetRuntimeMissing),
                 t_error(lang, EasyVirtualDisplayErrorCode::NativeHostUnavailable),
                 t_error(lang, EasyVirtualDisplayErrorCode::DriverError),
             ] {

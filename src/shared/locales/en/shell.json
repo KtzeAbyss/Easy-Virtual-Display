@@ -35,7 +35,6 @@
     "driver_installer_missing": "Bundled driver installer is missing",
     "driver_uninstall_failed": "Failed to uninstall the virtual display driver",
     "driver_uninstall_not_installed": "No virtual display driver is installed to uninstall",
-    "dotnet_runtime_missing": ".NET 8 Runtime (x64) is not installed",
     "native_host_unavailable": "Native host is unavailable",
     "config_apply_timeout": "Configuration submitted but not yet confirmed — the change should take effect shortly",
     "viewer_unsupported": "Mirroring a display into a window is only supported on Windows",

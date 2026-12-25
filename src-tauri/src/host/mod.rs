@@ -18,10 +18,7 @@ use tokio::sync::{mpsc, oneshot, Mutex};
 use tokio::time::{sleep, timeout, Duration};
 
 use crate::contracts::{HostSnapshot, SetDisplayModeInput};
-use crate::errors::{
-    matches_dotnet_runtime_missing, EasyVirtualDisplayError, EasyVirtualDisplayErrorCode,
-    DOTNET_RUNTIME_MISSING_MESSAGE,
-};
+use crate::errors::{EasyVirtualDisplayError, EasyVirtualDisplayErrorCode};
 
 const SNAPSHOT_RPC_METHOD: &str = "host.getSnapshot";
 const ADD_DISPLAY_RPC_METHOD: &str = "host.addDisplay";
@@ -258,16 +255,7 @@ impl StdioJsonRpcBackend {
                 // Kill the child so it doesn't linger after a failed start.
                 let _ = self.stop().await;
 
-                if matches_dotnet_runtime_missing(&stderr_text)
-                    || matches_dotnet_runtime_missing(&err.message)
-                {
-                    return Err(EasyVirtualDisplayError::new(
-                        EasyVirtualDisplayErrorCode::DotnetRuntimeMissing,
-                        DOTNET_RUNTIME_MISSING_MESSAGE,
-                    )
-                    .with_detail("stderr", Value::String(stderr_text)));
-                }
-                Err(err)
+                Err(err.with_detail("stderr", Value::String(stderr_text)))
             }
         }
     }

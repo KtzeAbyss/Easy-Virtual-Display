@@ -1,7 +1,5 @@
 use std::fmt;
 
-use once_cell::sync::Lazy;
-use regex::RegexSet;
 use serde::{Deserialize, Serialize};
 
 use crate::contracts::ErrorDetails;
@@ -22,7 +20,6 @@ pub enum EasyVirtualDisplayErrorCode {
     DriverInstallerMissing,
     DriverUninstallFailed,
     DriverUninstallNotInstalled,
-    DotnetRuntimeMissing,
     NativeHostUnavailable,
     ConfigApplyTimeout,
     ViewerUnsupported,
@@ -75,26 +72,6 @@ impl From<EasyVirtualDisplayError> for serde_json::Value {
     fn from(value: EasyVirtualDisplayError) -> Self {
         serde_json::to_value(value).unwrap_or(serde_json::Value::Null)
     }
-}
-
-/// Patterns mirrored verbatim from `src/main/errors.ts:DOTNET_RUNTIME_MISSING_PATTERNS`.
-/// Compiled once via `RegexSet` for cheap repeat matching against accumulated stderr.
-static DOTNET_RUNTIME_MISSING_PATTERNS: Lazy<RegexSet> = Lazy::new(|| {
-    RegexSet::new([
-        r"(?i)you must install or update \.net",
-        r#"(?i)framework:\s*['"]microsoft\.netcore\.app['"]"#,
-        r"(?i)aka\.ms/dotnet-core-applaunch",
-        r"(?i)learn about runtime installation",
-        r"(?i)\.net location:\s*not found",
-    ])
-    .expect("dotnet runtime missing patterns must compile")
-});
-
-pub const DOTNET_RUNTIME_MISSING_MESSAGE: &str =
-    ".NET 8 Runtime (x64) is required to start the bundled native host.";
-
-pub fn matches_dotnet_runtime_missing(text: &str) -> bool {
-    DOTNET_RUNTIME_MISSING_PATTERNS.is_match(text)
 }
 
 /// Map a raw JSON-RPC error payload (the `error` object inside the response) into our
@@ -159,13 +136,13 @@ mod tests {
     #[test]
     fn error_serializes_as_camelcase_object() {
         let err = EasyVirtualDisplayError::new(
-            EasyVirtualDisplayErrorCode::DotnetRuntimeMissing,
+            EasyVirtualDisplayErrorCode::NativeHostUnavailable,
             "missing",
         )
         .with_detail("stderr", serde_json::json!("oops"));
 
         let json = serde_json::to_string(&err).unwrap();
-        assert!(json.contains("\"code\":\"dotnet_runtime_missing\""));
+        assert!(json.contains("\"code\":\"native_host_unavailable\""));
         assert!(json.contains("\"message\":\"missing\""));
         assert!(json.contains("\"details\":{\"stderr\":\"oops\"}"));
     }
@@ -178,29 +155,6 @@ mod tests {
         );
         let json = serde_json::to_string(&err).unwrap();
         assert!(!json.contains("details"));
-    }
-
-    #[test]
-    fn dotnet_missing_patterns_catch_known_messages() {
-        assert!(matches_dotnet_runtime_missing(
-            "You must install or update .NET to run this application."
-        ));
-        assert!(matches_dotnet_runtime_missing(
-            "Framework: 'Microsoft.NETCore.App', version '8.0.0' (x64)"
-        ));
-        assert!(matches_dotnet_runtime_missing(
-            "Learn about runtime installation:"
-        ));
-        assert!(matches_dotnet_runtime_missing(
-            "https://aka.ms/dotnet-core-applaunch"
-        ));
-        assert!(matches_dotnet_runtime_missing(".NET location: Not found"));
-    }
-
-    #[test]
-    fn dotnet_missing_patterns_reject_unrelated_text() {
-        assert!(!matches_dotnet_runtime_missing("driver_not_installed"));
-        assert!(!matches_dotnet_runtime_missing("unrelated stderr line"));
     }
 
     #[test]

@@ -79,7 +79,7 @@ vendor/parsec-vdd/   bundled virtual display driver installer
 - **Windows** (the driver and packaging are Windows-only)
 - **Node.js** and **npm**
 - **Rust** toolchain (stable) — for the Tauri shell
-- **.NET SDK** — for the native host
+- **.NET 10 SDK** — for the native host (users need no .NET runtime, the host ships with its own)
 
 ### Install dependencies
 

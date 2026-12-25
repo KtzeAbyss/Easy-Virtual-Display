@@ -1,6 +1,8 @@
-; Tauri NSIS installer hooks for Easy Virtual Display. During an interactive
-; uninstall, offer to also remove the Parsec Virtual Display Driver; a silent uninstall
-; (/S, e.g. an in-place upgrade) keeps the driver via /SD IDNO.
+; Tauri NSIS installer hooks for Easy Virtual Display:
+;   - before files are replaced or removed, close the app and then its native host, whose
+;     exe would otherwise still be locked (Tauri's template only knows the main exe);
+;   - during an interactive uninstall, offer to also remove the Parsec Virtual Display
+;     Driver; a silent uninstall (/S) keeps the driver via /SD IDNO.
 ;
 ; Wired in tauri.conf.json via bundle.windows.nsis.installerHooks. Tauri's NSIS template
 ; !include's this file near the TOP of the script (right after the StrFunc includes) —
@@ -19,9 +21,40 @@
 Var EvdRemoveDriver
 Var EvdDriverPrompt
 
+; Close whatever still runs the native host: the host itself, or an `evdctl` waiting on it.
+; Best effort, as copying the file reports a lock that remains. The app has to be closed
+; first, because it restarts a host that dies under it.
+!macro EVD_CLOSE_HOST
+  !insertmacro RestartManager_StartSession $RestartManagerSession
+  ${If} $RestartManagerSession != ""
+    !insertmacro RestartManager_RegisterFile $RestartManagerSession "$INSTDIR\native\EasyVirtualDisplay.Host.exe"
+    !insertmacro RestartManager_Shutdown $RestartManagerSession
+    !insertmacro RestartManager_EndSession $RestartManagerSession
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro EVD_CLOSE_HOST
+!macroend
+
+; Up to 0.2.x the host was several files that needed an installed .NET runtime. It is now a
+; single exe, and the uninstaller only removes files of the version it belongs to.
+!macro NSIS_HOOK_POSTINSTALL
+  Delete "$INSTDIR\native\EasyVirtualDisplay.Host.dll"
+  Delete "$INSTDIR\native\EasyVirtualDisplay.Host.pdb"
+  Delete "$INSTDIR\native\EasyVirtualDisplay.Host.deps.json"
+  Delete "$INSTDIR\native\EasyVirtualDisplay.Host.runtimeconfig.json"
+  Delete "$INSTDIR\native\EasyVirtualDisplay.Vdd.dll"
+  Delete "$INSTDIR\native\EasyVirtualDisplay.Vdd.pdb"
+!macroend
+
 ; Runs in the uninstall section just before any files are deleted, so Host.exe is still
 ; present when we delegate the silent driver-removal call to it.
 !macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro EVD_CLOSE_HOST
+
   StrCpy $EvdRemoveDriver "0"
 
   ; Resolve the prompt by runtime language (see header note for why not LangString).

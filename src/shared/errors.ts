@@ -10,7 +10,6 @@ export const EASY_VIRTUAL_DISPLAY_ERROR_CODES = [
   'driver_installer_missing',
   'driver_uninstall_failed',
   'driver_uninstall_not_installed',
-  'dotnet_runtime_missing',
   'native_host_unavailable',
   'config_apply_timeout',
   'viewer_unsupported',

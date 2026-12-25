@@ -79,7 +79,7 @@ vendor/parsec-vdd/   内置的虚拟显示驱动安装包
 - **Windows**（驱动与打包仅支持 Windows）
 - **Node.js** 与 **npm**
 - **Rust** 工具链（stable）—— 用于 Tauri 外壳
-- **.NET SDK** —— 用于原生宿主
+- **.NET 10 SDK** —— 用于原生宿主（用户无需安装 .NET 运行时，宿主自带）
 
 ### 安装依赖
 
