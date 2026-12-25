@@ -407,7 +407,7 @@ fn register_class(instance: HINSTANCE) -> windows::core::Result<()> {
     static CLASS_ERROR: AtomicU32 = AtomicU32::new(0);
 
     REGISTER.call_once(|| unsafe {
-        let icon = LoadIconW(instance, PCWSTR(1 as *const u16))
+        let icon = LoadIconW(instance, PCWSTR(std::ptr::without_provenance(1)))
             .or_else(|_| LoadIconW(None, IDI_APPLICATION))
             .unwrap_or_default();
         let class = WNDCLASSEXW {

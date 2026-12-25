@@ -20,6 +20,7 @@ It builds on the early concept of [nomi-san/parsec-vdd](https://github.com/nomi-
 - **At-a-glance status** — driver state, driver version, max displays, and active display count.
 - **Smart behaviors** — launch on login, close-to-tray, start in tray, _keep screen on_ while a display is active, and a _fallback display_ that auto-appears when no display is active.
 - **Command line** — `evdctl` adds and removes displays from scripts, e.g. as Sunshine prep commands.
+- **In-app updates** — checks GitHub Releases once a day and installs a new version when you say so. Switch the check off under _Settings → About & Updates_; the app makes no other network requests.
 - **Polished UX** — light / dark / system themes and an English / 简体中文 interface.
 
 ## Command line

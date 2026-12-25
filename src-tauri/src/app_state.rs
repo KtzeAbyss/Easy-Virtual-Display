@@ -12,7 +12,7 @@ use tauri::{AppHandle, Runtime};
 use crate::boundaries::SystemBoundaries;
 use crate::contracts::{
     empty_host_snapshot, resolve_effective_language, AppSettings, AppSnapshot, EffectiveLanguage,
-    HostSnapshot,
+    HostSnapshot, UpdateState, UpdateStatus,
 };
 use crate::elevator::Elevator;
 use crate::errors::EasyVirtualDisplayErrorCode;
@@ -25,6 +25,8 @@ pub struct AppRuntime {
     pub elevator: Arc<dyn Elevator>,
     pub viewers: Arc<dyn ViewerHost>,
     pub system_locale: String,
+    app_version: String,
+    update: Mutex<UpdateState>,
     settings: Mutex<AppSettings>,
     effective_language: Mutex<EffectiveLanguage>,
     install_prompt_shown: Mutex<bool>,
@@ -77,6 +79,7 @@ impl AppRuntime {
         viewers: Arc<dyn ViewerHost>,
         settings: AppSettings,
         system_locale: String,
+        app_version: String,
     ) -> Self {
         let effective_language = resolve_effective_language(settings.language, &system_locale);
         Self {
@@ -85,6 +88,8 @@ impl AppRuntime {
             elevator,
             viewers,
             system_locale,
+            app_version,
+            update: Mutex::new(UpdateState::default()),
             settings: Mutex::new(settings),
             effective_language: Mutex::new(effective_language),
             install_prompt_shown: Mutex::new(false),
@@ -187,12 +192,34 @@ impl AppRuntime {
             open_viewers: self.viewers.open_indices(),
             fallback_error: *self.fallback_error.lock().expect("fallback error poisoned"),
             host_error: published.error,
+            app_version: self.app_version.clone(),
+            update: self.update_state(),
         }
     }
 
     /// Carried into every composed snapshot until the fallback boundary clears it.
     pub fn set_fallback_error(&self, error: Option<EasyVirtualDisplayErrorCode>) {
         *self.fallback_error.lock().expect("fallback error poisoned") = error;
+    }
+
+    pub fn update_state(&self) -> UpdateState {
+        self.update.lock().expect("update state poisoned").clone()
+    }
+
+    pub fn set_update_state(&self, state: UpdateState) {
+        *self.update.lock().expect("update state poisoned") = state;
+    }
+
+    /// Enter a busy update status, keeping the known version, and return the state to go
+    /// back to on failure. `None` when an update task is already running.
+    pub fn try_begin_update(&self, status: UpdateStatus) -> Option<UpdateState> {
+        let mut state = self.update.lock().expect("update state poisoned");
+        if state.status.is_busy() {
+            return None;
+        }
+        let previous = state.clone();
+        state.status = status;
+        Some(previous)
     }
 
     /// Replace the settings wholesale (caller has already merged the patch). Returns the
@@ -275,6 +302,7 @@ mod tests {
             crate::viewer::create(std::sync::Arc::new(|| {})),
             default_app_settings(),
             "en-US".into(),
+            "1.0.0".into(),
         )
     }
 
@@ -307,6 +335,23 @@ mod tests {
         assert!(!rt.try_claim_install_prompt());
         rt.set_install_prompt_shown(false);
         assert!(rt.try_claim_install_prompt());
+    }
+
+    #[test]
+    fn only_one_update_task_runs_at_a_time() {
+        let rt = build_runtime();
+        let available = UpdateState::available("2.0.0".into());
+        rt.set_update_state(available.clone());
+
+        let previous = rt.try_begin_update(UpdateStatus::Downloading);
+        assert_eq!(previous, Some(available));
+        let update = rt.current_snapshot().update;
+        assert_eq!(update.status, UpdateStatus::Downloading);
+        assert_eq!(update.version.as_deref(), Some("2.0.0"));
+        assert_eq!(rt.try_begin_update(UpdateStatus::Checking), None);
+
+        rt.set_update_state(UpdateState::of(UpdateStatus::UpToDate));
+        assert!(rt.try_begin_update(UpdateStatus::Checking).is_some());
     }
 
     #[test]

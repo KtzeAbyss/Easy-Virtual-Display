@@ -13,7 +13,10 @@ export const rendererInvokeChannels = {
   openDisplaySettings: `${IPC_NAMESPACE}:open-display-settings`,
   showMainWindow: `${IPC_NAMESPACE}:show-main-window`,
   openDisplayViewer: `${IPC_NAMESPACE}:open-display-viewer`,
-  closeDisplayViewer: `${IPC_NAMESPACE}:close-display-viewer`
+  closeDisplayViewer: `${IPC_NAMESPACE}:close-display-viewer`,
+  checkForUpdates: `${IPC_NAMESPACE}:check-for-updates`,
+  installUpdate: `${IPC_NAMESPACE}:install-update`,
+  openReleasePage: `${IPC_NAMESPACE}:open-release-page`
 } as const
 
 export const rendererEventChannels = {

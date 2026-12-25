@@ -1,11 +1,12 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { waitFor } from '@testing-library/react'
-import type { AppSnapshot } from '../../shared'
+import { EMPTY_APP_SNAPSHOT, type AppSnapshot } from '../../shared'
 import { renderWithI18n } from './test-utils'
 import { SettingsPanel } from '../components/SettingsPanel'
 
 const makeSnapshot = (hostOverrides: Partial<AppSnapshot['host']> = {}): AppSnapshot => ({
+  ...EMPTY_APP_SNAPSHOT,
   host: {
     revision: 1,
     status: 'ok',
@@ -16,21 +17,7 @@ const makeSnapshot = (hostOverrides: Partial<AppSnapshot['host']> = {}): AppSnap
     customModes: [],
     parentGpu: 'auto',
     ...hostOverrides
-  },
-  settings: {
-    launchOnLogin: false,
-    closeToTray: true,
-    startMinimized: false,
-    fallbackDisplay: false,
-    keepScreenOn: false,
-    theme: 'system',
-    language: 'system'
-  },
-  effectiveLanguage: 'en',
-  openViewers: [],
-  fallbackError: null,
-  hostError: null,
-  seq: 1
+  }
 })
 
 describe('SettingsPanel (Advanced section)', () => {

@@ -21,6 +21,8 @@ struct ShellLocale {
     errors: HashMap<String, String>,
     /// Captions for the native display-viewer windows (`src-tauri/src/viewer`).
     viewer: HashMap<String, String>,
+    /// Update dialogs and the tray item (`updates.rs`, `tray.rs`).
+    update: HashMap<String, String>,
 }
 
 struct LocaleBundle {
@@ -47,6 +49,7 @@ fn lookup<'a>(lang: EffectiveLanguage, namespace: &'static str, key: &str) -> Op
         "common" => &bundle.common,
         "errors" => &bundle.errors,
         "viewer" => &bundle.viewer,
+        "update" => &bundle.update,
         _ => return None,
     };
     table.get(key).map(|s| s.as_str())
@@ -78,8 +81,12 @@ pub fn t_viewer(lang: EffectiveLanguage, key: &str) -> &'static str {
     t(lang, "viewer", key)
 }
 
-/// Substitutes i18next-style `{{var}}` placeholders. Only used by tray tooltips that
-/// embed an active-display count.
+pub fn t_update(lang: EffectiveLanguage, key: &str) -> &'static str {
+    t(lang, "update", key)
+}
+
+/// Substitutes i18next-style `{{var}}` placeholders. i18next itself only runs in
+/// the renderer.
 pub fn format_template(template: &str, vars: &[(&str, &str)]) -> String {
     let mut out = template.to_string();
     for (k, v) in vars {

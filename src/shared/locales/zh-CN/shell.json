@@ -40,11 +40,27 @@
     "viewer_unsupported": "仅 Windows 支持将显示器画面镜像到窗口",
     "viewer_start_failed": "无法打开显示器画面窗口",
     "launch_on_login_failed": "无法更改开机自启",
-    "settings_save_failed": "无法保存设置"
+    "settings_save_failed": "无法保存设置",
+    "update_check_failed": "无法检查更新",
+    "update_install_failed": "无法安装更新"
   },
   "viewer": {
     "title": "虚拟显示器 #{{index}}",
     "hint_idle": "点击以接管鼠标键盘",
     "hint_grabbed": "按 {{hotkey}} 释放鼠标键盘（无效时按 Ctrl+Alt+Del 再按 Esc）"
+  },
+  "update": {
+    "title": "Easy Virtual Display 更新",
+    "tray_check": "检查更新",
+    "tray_checking": "正在检查更新…",
+    "tray_install": "更新到 {{version}}…",
+    "tray_installing": "正在安装更新…",
+    "tooltip_available": "有新版本 {{version}}",
+    "up_to_date": "当前已是最新版本。",
+    "confirm_message": "现在安装 {{version}} 版本？应用会关闭并重新启动。",
+    "confirm_displays": "安装会移除 {{count}} 个活动的虚拟显示器，更新后不会自动添加回来。",
+    "confirm_displays_plural": "安装会移除 {{count}} 个活动的虚拟显示器，更新后不会自动添加回来。",
+    "confirm_button": "安装并重启",
+    "cancel": "取消"
   }
 }

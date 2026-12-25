@@ -16,7 +16,10 @@ const mockBridge: typeof window.easyVirtualDisplay = {
   openDisplaySettings: vi.fn().mockResolvedValue(undefined),
   showMainWindow: vi.fn().mockResolvedValue(undefined),
   openDisplayViewer: vi.fn().mockResolvedValue(undefined),
-  closeDisplayViewer: vi.fn().mockResolvedValue(undefined)
+  closeDisplayViewer: vi.fn().mockResolvedValue(undefined),
+  checkForUpdates: vi.fn().mockResolvedValue(undefined),
+  installUpdate: vi.fn().mockResolvedValue(undefined),
+  openReleasePage: vi.fn().mockResolvedValue(undefined)
 }
 
 Object.defineProperty(window, 'easyVirtualDisplay', {

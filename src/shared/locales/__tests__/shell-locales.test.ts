@@ -15,9 +15,9 @@ function sortedKeys(o: Record<string, unknown>): string[] {
   return Object.keys(o).sort()
 }
 
-// `viewer` has no TS adapter: those captions are drawn by the native viewer windows in
-// src-tauri/src/viewer, so shell.json is their only consumer.
-const SHELL_NAMESPACES = ['tray', 'common', 'errors', 'viewer'] as const
+// `viewer` and `update` have no TS adapter: only the shell uses them (src-tauri/src/viewer,
+// updates.rs and tray.rs).
+const SHELL_NAMESPACES = ['tray', 'common', 'errors', 'viewer', 'update'] as const
 
 describe('shell.json locale parity', () => {
   test('en and zh-CN expose the same shell namespaces', () => {

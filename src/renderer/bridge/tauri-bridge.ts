@@ -67,6 +67,9 @@ export function createTauriBridge(): EasyVirtualDisplayBridge {
     openDisplaySettings: () => invoke<void>('open_display_settings'),
     showMainWindow: () => invoke<void>('show_main_window'),
     openDisplayViewer: (index: number) => invoke<void>('open_display_viewer', { index }),
-    closeDisplayViewer: (index: number) => invoke<void>('close_display_viewer', { index })
+    closeDisplayViewer: (index: number) => invoke<void>('close_display_viewer', { index }),
+    checkForUpdates: () => invoke<void>('check_for_updates'),
+    installUpdate: () => invoke<void>('install_update'),
+    openReleasePage: () => invoke<void>('open_release_page')
   }
 }

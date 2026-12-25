@@ -19,6 +19,8 @@ jobs:
     name: Build installer
     runs-on: windows-latest
     timeout-minutes: 45
+    # Holds the update signing key and only admits v* tags, so no other run can sign.
+    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
     steps:
       # Third-party actions are pinned to a commit; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,9 +44,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Check versions match the tag
+      - name: Check versions and update key
         if: github.ref_type == 'tag'
         shell: bash
+        env:
+          HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && 'yes' || '' }}
         run: |
           tag="${GITHUB_REF_NAME#v}"
           pkg=$(node -p "require('./package.json').version")
@@ -55,26 +59,41 @@ jobs:
             echo "::error::Version mismatch: bump all three files to $tag before tagging."
             exit 1
           fi
+          # Without them the build would ship an app that can never verify an update.
+          if [ -z "$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
+            echo "::error::plugins.updater.pubkey is empty in tauri.conf.json."
+            exit 1
+          fi
+          if [ -z "$HAS_SIGNING_KEY" ]; then
+            echo "::error::The TAURI_SIGNING_PRIVATE_KEY secret is not available to this run."
+            exit 1
+          fi
 
       # beforeBuildCommand fetches and verifies the driver installer, then builds the
       # native host and the web assets. Tag pushes upload to a draft release; manual
       # runs upload the installer as a workflow artifact instead.
       - name: Build installer
         id: tauri
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          # Only tagged builds produce signed update artifacts; others need no key.
+          args: ${{ github.ref_type == 'tag' && '--config src-tauri/tauri.release.conf.json' || '' }}
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: Easy Virtual Display ${{ github.ref_name }}
           releaseDraft: true
           # v1.2.3-beta.1 style tags are published as pre-releases.
           prerelease: ${{ contains(github.ref_name, '-') }}
           generateReleaseNotes: true
+          # The next step writes latest.json, which already carries the signature.
           uploadUpdaterJson: false
+          uploadUpdaterSignatures: false
           uploadWorkflowArtifacts: ${{ github.ref_type != 'tag' }}
 
-      - name: Checksums
+      - name: Checksums and update manifest
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -85,5 +104,7 @@ jobs:
           sha256sum *_"$APP_VERSION"_*-setup.exe > SHA256SUMS.txt
           { echo '```'; cat SHA256SUMS.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            gh release upload "$GITHUB_REF_NAME" SHA256SUMS.txt --clobber
+            node "$GITHUB_WORKSPACE/scripts/update-manifest.mjs" "$GITHUB_REF_NAME" \
+              *_"$APP_VERSION"_*-setup.exe latest.json
+            gh release upload "$GITHUB_REF_NAME" SHA256SUMS.txt latest.json --clobber
           fi

@@ -11,6 +11,7 @@ import { useAdminConfigForm } from './settings-panel/useAdminConfigForm'
 import { BehaviorSettingsSection } from './settings-panel/BehaviorSettingsSection'
 import { DisplaySettingsSection } from './settings-panel/DisplaySettingsSection'
 import { AppearanceSettingsSection } from './settings-panel/AppearanceSettingsSection'
+import { UpdateSettingsSection } from './settings-panel/UpdateSettingsSection'
 import { AdvancedSettingsSection } from './settings-panel/AdvancedSettingsSection'
 import { DangerZoneSection } from './settings-panel/DangerZoneSection'
 
@@ -57,6 +58,13 @@ export function SettingsPanel({ snapshot }: SettingsPanelProps): React.JSX.Eleme
         disabled={isSettingPending}
       />
       <AppearanceSettingsSection
+        settings={settings}
+        onUpdate={updateSetting}
+        disabled={isSettingPending}
+      />
+      <UpdateSettingsSection
+        appVersion={snapshot.appVersion}
+        update={snapshot.update}
         settings={settings}
         onUpdate={updateSetting}
         disabled={isSettingPending}

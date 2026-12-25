@@ -40,11 +40,27 @@
     "viewer_unsupported": "Mirroring a display into a window is only supported on Windows",
     "viewer_start_failed": "Could not open the display viewer window",
     "launch_on_login_failed": "Could not change launch on login",
-    "settings_save_failed": "Could not save settings"
+    "settings_save_failed": "Could not save settings",
+    "update_check_failed": "Could not check for updates",
+    "update_install_failed": "Could not install the update"
   },
   "viewer": {
     "title": "Virtual display #{{index}}",
     "hint_idle": "Click to control",
     "hint_grabbed": "Press {{hotkey}} to release (if that fails: Ctrl+Alt+Del, then Esc)"
+  },
+  "update": {
+    "title": "Easy Virtual Display Update",
+    "tray_check": "Check for Updates",
+    "tray_checking": "Checking for Updates…",
+    "tray_install": "Update to {{version}}…",
+    "tray_installing": "Installing Update…",
+    "tooltip_available": "Update {{version}} available",
+    "up_to_date": "You are using the latest version.",
+    "confirm_message": "Install version {{version}} now? The app will close and start again.",
+    "confirm_displays": "This removes {{count}} active virtual display. It is not added back afterwards.",
+    "confirm_displays_plural": "This removes {{count}} active virtual displays. They are not added back afterwards.",
+    "confirm_button": "Install and Restart",
+    "cancel": "Cancel"
   }
 }

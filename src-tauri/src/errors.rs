@@ -26,6 +26,8 @@ pub enum EasyVirtualDisplayErrorCode {
     ViewerStartFailed,
     LaunchOnLoginFailed,
     SettingsSaveFailed,
+    UpdateCheckFailed,
+    UpdateInstallFailed,
 }
 
 /// The wire-level error shape the renderer sees when a Tauri command rejects.

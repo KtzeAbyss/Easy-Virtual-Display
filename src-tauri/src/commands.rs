@@ -1,4 +1,4 @@
-//! The 11 `#[tauri::command]` handlers wiring Seam A to the Rust backend + shell.
+//! The `#[tauri::command]` handlers wiring Seam A to the Rust backend + shell.
 //!
 //! Mapping (Seam A TS method → Tauri command id):
 //!   getSnapshot         → get_snapshot
@@ -16,6 +16,9 @@
 //!   showMainWindow      → show_main_window
 //!   openDisplayViewer   → open_display_viewer
 //!   closeDisplayViewer  → close_display_viewer
+//!   checkForUpdates     → check_for_updates
+//!   installUpdate       → install_update
+//!   openReleasePage     → open_release_page
 
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -30,6 +33,7 @@ use crate::events::emit_language_changed;
 use crate::settings_store;
 use crate::shell_locales::t_viewer;
 use crate::tray;
+use crate::updates;
 use crate::viewer::{ViewerCaptions, ViewerTarget};
 
 #[tauri::command]
@@ -157,6 +161,9 @@ fn merge_settings(mut cur: AppSettings, patch: AppSettingsPatch) -> AppSettings 
     if let Some(v) = patch.keep_screen_on {
         cur.keep_screen_on = v;
     }
+    if let Some(v) = patch.auto_check_updates {
+        cur.auto_check_updates = v;
+    }
     if let Some(v) = patch.theme {
         cur.theme = v;
     }
@@ -275,6 +282,37 @@ pub fn show_main_window(app: AppHandle) -> Result<(), EasyVirtualDisplayError> {
         let _ = window.set_focus();
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn check_for_updates(
+    app: AppHandle,
+    runtime: State<'_, AppRuntime>,
+) -> Result<(), EasyVirtualDisplayError> {
+    updates::check(&app, runtime.inner()).await
+}
+
+#[tauri::command]
+pub async fn install_update(
+    app: AppHandle,
+    runtime: State<'_, AppRuntime>,
+) -> Result<(), EasyVirtualDisplayError> {
+    updates::install(&app, runtime.inner(), false).await
+}
+
+#[tauri::command]
+pub fn open_release_page(
+    app: AppHandle,
+    runtime: State<'_, AppRuntime>,
+) -> Result<(), EasyVirtualDisplayError> {
+    app.opener()
+        .open_url(updates::release_page(&runtime.update_state()), None::<&str>)
+        .map_err(|e| {
+            EasyVirtualDisplayError::new(
+                EasyVirtualDisplayErrorCode::UpdateCheckFailed,
+                format!("Failed to open the release page: {e}"),
+            )
+        })
 }
 
 #[cfg(test)]

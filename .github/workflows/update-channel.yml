@@ -1,0 +1,49 @@
+name: Update channel
+
+# Pre-release builds look for updates in beta.json on the fixed `update-channel` release,
+# because GitHub's "latest release" link skips pre-releases. Stable builds use that link and
+# do not depend on this workflow.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-channel
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    name: Point beta.json at the new release
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Publish the manifest
+        run: |
+          gh release download "$TAG" --pattern latest.json --output new.json
+          if gh release view update-channel >/dev/null 2>&1; then
+            gh release download update-channel --pattern beta.json --output current.json || true
+          else
+            gh release create update-channel --prerelease --latest=false \
+              --title "Update channel" \
+              --notes "Used by pre-release builds to find updates. Nothing to download here."
+          fi
+
+          # Publishing a fix for an older version must not take the channel back. `~` makes
+          # sort put 1.0.0-beta.1 before 1.0.0, as semver does.
+          if [ -f current.json ]; then
+            newest=$(jq -r .version new.json current.json | sed 's/-/~/' | sort -V | tail -n 1)
+            if [ "$newest" != "$(jq -r .version new.json | sed 's/-/~/')" ]; then
+              echo "beta.json already offers ${newest/\~/-}."
+              exit 0
+            fi
+          fi
+          mv new.json beta.json
+          gh release upload update-channel beta.json --clobber

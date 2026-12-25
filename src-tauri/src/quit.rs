@@ -58,14 +58,18 @@ async fn run_quit_flow(app: AppHandle<Wry>) {
         }
     }
 
+    shut_down_host(runtime.inner(), active_count > 0).await;
+    app.exit(0);
+}
+
+/// Take down the displays and the host before the process ends. Also run ahead of an update.
+pub async fn shut_down_host(runtime: &AppRuntime, displays_active: bool) {
     // Stop capture sessions before their source displays are removed.
     runtime.viewers.close_all();
-    if active_count > 0 {
+    if displays_active {
         let _ = runtime.backend.remove_all_displays().await;
     }
-
     let _ = runtime.backend.stop().await;
-    app.exit(0);
 }
 
 async fn confirm_quit(app: &AppHandle<Wry>, lang: EffectiveLanguage, count: usize) -> bool {

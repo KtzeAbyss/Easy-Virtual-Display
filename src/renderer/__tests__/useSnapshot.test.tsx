@@ -1,9 +1,10 @@
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { AppSnapshot } from '../../shared'
+import { EMPTY_APP_SNAPSHOT, type AppSnapshot } from '../../shared'
 import { SNAPSHOT_QUERY_KEY, useSnapshot } from '../hooks/useSnapshot'
 
 const makeSnapshot = (overrides: Partial<AppSnapshot['host']> = {}, seq = 1): AppSnapshot => ({
+  ...EMPTY_APP_SNAPSHOT,
   seq,
   host: {
     revision: 1,
@@ -15,20 +16,7 @@ const makeSnapshot = (overrides: Partial<AppSnapshot['host']> = {}, seq = 1): Ap
     customModes: [],
     parentGpu: 'auto',
     ...overrides
-  },
-  settings: {
-    launchOnLogin: false,
-    closeToTray: true,
-    startMinimized: false,
-    fallbackDisplay: false,
-    keepScreenOn: false,
-    theme: 'system',
-    language: 'system'
-  },
-  effectiveLanguage: 'en',
-  openViewers: [],
-  fallbackError: null,
-  hostError: null
+  }
 })
 
 const createWrapper = (): React.FC<{ children: React.ReactNode }> => {

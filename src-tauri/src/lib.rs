@@ -13,6 +13,7 @@ mod quit;
 mod settings_store;
 mod shell_locales;
 mod tray;
+mod updates;
 mod viewer;
 
 pub use app_state::AppRuntime;
@@ -29,6 +30,9 @@ use tauri::{Manager, WindowEvent};
 
 /// Passed by the launch-on-login entry: start with no window and no install prompt.
 const BACKGROUND_ARG: &str = "--background";
+/// Passed by the installer after an update started from the open window: show it again, even
+/// if the app is set to start hidden.
+const UPDATED_ARG: &str = "--updated";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -48,6 +52,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::add_display,
@@ -62,12 +67,16 @@ pub fn run() {
             commands::show_main_window,
             commands::open_display_viewer,
             commands::close_display_viewer,
+            commands::check_for_updates,
+            commands::install_update,
+            commands::open_release_page,
         ])
         .setup(|app| {
             let app_handle = app.handle().clone();
 
             let mut settings = settings_store::load_or_default(&app_handle);
             let launched_in_background = std::env::args().any(|arg| arg == BACKGROUND_ARG);
+            let just_updated = std::env::args().any(|arg| arg == UPDATED_ARG);
             let system_locale = sys_locale::get_locale().unwrap_or_else(|| "en-US".to_string());
 
             let factory_handle = app_handle.clone();
@@ -138,7 +147,8 @@ pub fn run() {
 
             host_recovery::watch(&app_handle, &backend);
 
-            let show_window = !launched_in_background && !settings.start_minimized;
+            let show_window =
+                just_updated || (!launched_in_background && !settings.start_minimized);
 
             let elevator = elevator::create();
             let runtime = AppRuntime::new(
@@ -148,10 +158,12 @@ pub fn run() {
                 viewers,
                 settings,
                 system_locale,
+                app.package_info().version.to_string(),
             );
             app.manage(runtime);
 
             tray::setup(&app_handle)?;
+            updates::watch(&app_handle);
 
             // The window starts hidden (tauri.conf.json) so start-in-tray never flashes it.
             if show_window {

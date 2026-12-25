@@ -114,8 +114,55 @@ pub struct AppSettings {
     pub start_minimized: bool,
     pub fallback_display: bool,
     pub keep_screen_on: bool,
+    pub auto_check_updates: bool,
     pub theme: AppTheme,
     pub language: AppLanguage,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateStatus {
+    /// Not checked yet.
+    #[default]
+    Idle,
+    Checking,
+    UpToDate,
+    Available,
+    Downloading,
+    Installing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateState {
+    pub status: UpdateStatus,
+    /// The newer version, once one is known.
+    pub version: Option<String>,
+    /// Download progress in percent, when the size is known.
+    pub progress: Option<u8>,
+}
+
+impl UpdateStatus {
+    pub fn is_busy(self) -> bool {
+        matches!(self, Self::Checking | Self::Downloading | Self::Installing)
+    }
+}
+
+impl UpdateState {
+    pub fn of(status: UpdateStatus) -> Self {
+        Self {
+            status,
+            ..Self::default()
+        }
+    }
+
+    pub fn available(version: String) -> Self {
+        Self {
+            status: UpdateStatus::Available,
+            version: Some(version),
+            progress: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,6 +179,8 @@ pub struct AppSnapshot {
     pub fallback_error: Option<EasyVirtualDisplayErrorCode>,
     /// Why the host is not running; `host` is then an empty placeholder.
     pub host_error: Option<EasyVirtualDisplayErrorCode>,
+    pub app_version: String,
+    pub update: UpdateState,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -170,6 +219,7 @@ pub struct AppSettingsPatch {
     pub start_minimized: Option<bool>,
     pub fallback_display: Option<bool>,
     pub keep_screen_on: Option<bool>,
+    pub auto_check_updates: Option<bool>,
     pub theme: Option<AppTheme>,
     pub language: Option<AppLanguage>,
 }
@@ -187,6 +237,7 @@ pub fn default_app_settings() -> AppSettings {
         start_minimized: false,
         fallback_display: false,
         keep_screen_on: false,
+        auto_check_updates: true,
         theme: AppTheme::System,
         language: AppLanguage::System,
     }
@@ -214,6 +265,8 @@ pub fn empty_app_snapshot() -> AppSnapshot {
         open_viewers: Vec::new(),
         fallback_error: None,
         host_error: None,
+        app_version: String::new(),
+        update: UpdateState::default(),
     }
 }
 

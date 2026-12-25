@@ -45,4 +45,8 @@ export interface EasyVirtualDisplayBridge {
   /** Mirror a virtual display into a local window, or focus the window if already open. */
   openDisplayViewer(index: number): Promise<void>
   closeDisplayViewer(index: number): Promise<void>
+  checkForUpdates(): Promise<void>
+  /** Install the available update. Resolves only if the user cancels: the app restarts otherwise. */
+  installUpdate(): Promise<void>
+  openReleasePage(): Promise<void>
 }

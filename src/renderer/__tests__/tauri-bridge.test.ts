@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('createTauriBridge → 11-method Seam A surface', () => {
+describe('createTauriBridge → Seam A surface', () => {
   test('each method maps to the expected snake_case Tauri command', async () => {
     const { createTauriBridge } = await loadBridge()
     const bridge = createTauriBridge()
@@ -84,6 +84,9 @@ describe('createTauriBridge → 11-method Seam A surface', () => {
     await bridge.updateSettings({ keepScreenOn: true })
     await bridge.openDisplaySettings()
     await bridge.showMainWindow()
+    await bridge.checkForUpdates()
+    await bridge.installUpdate()
+    await bridge.openReleasePage()
 
     const cmds = runtime.invokeCalls.map((c) => c.cmd)
     expect(cmds).toEqual([
@@ -98,7 +101,10 @@ describe('createTauriBridge → 11-method Seam A surface', () => {
       'apply_admin_config',
       'update_settings',
       'open_display_settings',
-      'show_main_window'
+      'show_main_window',
+      'check_for_updates',
+      'install_update',
+      'open_release_page'
     ])
   })
 

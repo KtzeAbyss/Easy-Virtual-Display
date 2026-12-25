@@ -77,8 +77,21 @@ export interface AppSettings {
   startMinimized: boolean
   fallbackDisplay: boolean
   keepScreenOn: boolean
+  autoCheckUpdates: boolean
   theme: AppTheme
   language: AppLanguage
+}
+
+export type UpdateStatus =
+  /** Not checked yet. */
+  'idle' | 'checking' | 'up_to_date' | 'available' | 'downloading' | 'installing'
+
+export interface UpdateState {
+  status: UpdateStatus
+  /** The newer version, once one is known. */
+  version: string | null
+  /** Download progress in percent, when the size is known. */
+  progress: number | null
 }
 
 export interface AppSnapshot {
@@ -93,6 +106,8 @@ export interface AppSnapshot {
   fallbackError: EasyVirtualDisplayErrorCode | null
   /** Why the host is not running; `host` is then an empty placeholder. */
   hostError: EasyVirtualDisplayErrorCode | null
+  appVersion: string
+  update: UpdateState
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -101,6 +116,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   startMinimized: false,
   fallbackDisplay: false,
   keepScreenOn: false,
+  autoCheckUpdates: true,
   theme: 'system',
   language: 'system'
 }
@@ -123,5 +139,7 @@ export const EMPTY_APP_SNAPSHOT: AppSnapshot = {
   effectiveLanguage: 'en',
   openViewers: [],
   fallbackError: null,
-  hostError: null
+  hostError: null,
+  appVersion: '',
+  update: { status: 'idle', version: null, progress: null }
 }
