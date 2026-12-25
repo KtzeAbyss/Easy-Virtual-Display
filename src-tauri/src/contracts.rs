@@ -128,6 +128,8 @@ pub struct AppSnapshot {
     pub open_viewers: Vec<i32>,
     /// Why the fallback display could not be added; cleared once it is no longer needed.
     pub fallback_error: Option<EasyVirtualDisplayErrorCode>,
+    /// Why the host is not running; `host` is then an empty placeholder.
+    pub host_error: Option<EasyVirtualDisplayErrorCode>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -203,6 +205,7 @@ pub fn empty_app_snapshot() -> AppSnapshot {
         effective_language: EffectiveLanguage::En,
         open_viewers: Vec::new(),
         fallback_error: None,
+        host_error: None,
     }
 }
 

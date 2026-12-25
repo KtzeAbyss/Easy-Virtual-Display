@@ -7,6 +7,7 @@ mod elevator;
 mod errors;
 mod events;
 mod host;
+mod host_recovery;
 mod install_prompt;
 mod quit;
 mod settings_store;
@@ -135,6 +136,8 @@ pub fn run() {
                 });
             }));
 
+            host_recovery::watch(&app_handle, &backend);
+
             let show_window = !launched_in_background && !settings.start_minimized;
 
             let elevator = elevator::create();
@@ -159,17 +162,12 @@ pub fn run() {
             }
 
             // Start the host now rather than waiting for the renderer's first getSnapshot,
-            // so fallback display and the tray work with the window hidden. A failure shows
-            // in the tray tooltip until a later start, e.g. the renderer's, succeeds.
+            // so fallback display and the tray work with the window hidden. A failure is
+            // published by `host_recovery`.
             let start_handle = app_handle.clone();
             tauri::async_runtime::spawn(async move {
-                let Some(runtime) = start_handle.try_state::<AppRuntime>() else {
-                    return;
-                };
-                if let Err(e) = runtime.backend.start().await {
-                    eprintln!("native host failed to start: {e}");
-                    runtime.record_host_start_error(e.code);
-                    tray::refresh(runtime.inner());
+                if let Some(runtime) = start_handle.try_state::<AppRuntime>() {
+                    let _ = runtime.backend.start().await;
                 }
             });
 

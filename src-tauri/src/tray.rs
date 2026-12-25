@@ -151,8 +151,8 @@ pub fn setup(app: &AppHandle<Wry>) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Re-render menu labels, checkbox state, enabled state and tooltip from the current
-/// state. Called when a host snapshot arrives, the host fails to start, or settings or
-/// language change.
+/// state. Called when a host snapshot arrives, the host goes down, or settings or language
+/// change.
 pub fn refresh(runtime: &AppRuntime) {
     let Some(cell) = HANDLES.get() else {
         return;
@@ -198,7 +198,7 @@ pub fn refresh(runtime: &AppRuntime) {
         tooltip.push('\n');
         tooltip.push_str(t_tray(lang, "tooltip_fallback_failed"));
     }
-    if let Some(code) = runtime.host_start_error() {
+    if let Some(code) = snapshot.host_error {
         tooltip.push('\n');
         tooltip.push_str(t_error(lang, code));
     }

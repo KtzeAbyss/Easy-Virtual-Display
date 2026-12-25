@@ -38,8 +38,8 @@ struct PublishedHost {
     /// Stamp of the last composed [`AppSnapshot`]. Command replies and events reach the
     /// renderer over separate channels, so it keeps whichever copy carries the higher stamp.
     seq: u64,
-    /// Why the host has not come up yet; void once it has published anything.
-    start_error: Option<EasyVirtualDisplayErrorCode>,
+    /// Why the host is not running; void once a newer session publishes.
+    error: Option<EasyVirtualDisplayErrorCode>,
 }
 
 impl PublishedHost {
@@ -51,16 +51,21 @@ impl PublishedHost {
         }
         self.session_id = session_id;
         self.snapshot = snapshot;
-        self.start_error = None;
+        self.error = None;
         true
     }
 
-    /// Another caller's retry may already have brought the host up, so a late report of
-    /// the first failure must not stick.
-    fn record_start_error(&mut self, code: EasyVirtualDisplayErrorCode) {
-        if self.session_id == 0 {
-            self.start_error = Some(code);
+    /// Drop what a dead session published. A retry may already have brought up a newer
+    /// session, so a late report must not stick.
+    fn mark_down(&mut self, session_id: u64, code: EasyVirtualDisplayErrorCode) -> bool {
+        if session_id < self.session_id {
+            return false;
         }
+        // Waiting on the next session also shuts out late callbacks from the dead one.
+        self.session_id = session_id + 1;
+        self.snapshot = empty_host_snapshot();
+        self.error = Some(code);
+        true
     }
 }
 
@@ -88,7 +93,7 @@ impl AppRuntime {
                 session_id: 0,
                 snapshot: empty_host_snapshot(),
                 seq: 0,
-                start_error: None,
+                error: None,
             }),
         }
     }
@@ -145,6 +150,23 @@ impl AppRuntime {
         Some(snapshot)
     }
 
+    /// Publish that the host is not running, unless a newer session already is. Its
+    /// displays go with it, so their viewers close too.
+    pub fn publish_host_down<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        session_id: u64,
+        code: EasyVirtualDisplayErrorCode,
+    ) {
+        let mut published = self.published_host.lock().expect("published host poisoned");
+        if !published.mark_down(session_id, code) {
+            return;
+        }
+        self.viewers.retain(&[]);
+        let snapshot = self.compose_snapshot(&mut published);
+        crate::events::emit_snapshot(app, &snapshot);
+    }
+
     /// Re-emit the latest accepted host state with current settings and viewer indices.
     /// The same lock as host publication keeps full snapshots in emission order.
     pub fn republish_snapshot<R: Runtime>(&self, app: &AppHandle<R>) -> AppSnapshot {
@@ -164,23 +186,8 @@ impl AppRuntime {
             effective_language: self.effective_language(),
             open_viewers: self.viewers.open_indices(),
             fallback_error: *self.fallback_error.lock().expect("fallback error poisoned"),
+            host_error: published.error,
         }
-    }
-
-    pub fn record_host_start_error(&self, code: EasyVirtualDisplayErrorCode) {
-        self.published_host
-            .lock()
-            .expect("published host poisoned")
-            .record_start_error(code);
-    }
-
-    /// Set only while the host has never come up; the renderer learns of the same failure
-    /// from its own `getSnapshot` call.
-    pub fn host_start_error(&self) -> Option<EasyVirtualDisplayErrorCode> {
-        self.published_host
-            .lock()
-            .expect("published host poisoned")
-            .start_error
     }
 
     /// Carried into every composed snapshot until the fallback boundary clears it.
@@ -323,19 +330,42 @@ mod tests {
     }
 
     #[test]
-    fn host_start_error_lasts_until_the_host_publishes() {
+    fn a_dead_host_is_replaced_by_its_error_until_a_newer_session_publishes() {
         let rt = build_runtime();
-        let code = EasyVirtualDisplayErrorCode::DotnetRuntimeMissing;
-        rt.record_host_start_error(code);
-        assert_eq!(rt.host_start_error(), Some(code));
+        let code = EasyVirtualDisplayErrorCode::NativeHostUnavailable;
+        let mut host = empty_host_snapshot();
+        host.revision = 5;
+        assert!(rt.published_host.lock().unwrap().accept(1, host.clone()));
+
+        assert!(rt.published_host.lock().unwrap().mark_down(1, code));
+        let snap = rt.current_snapshot();
+        assert_eq!(snap.host_error, Some(code));
+        assert_eq!(snap.host, empty_host_snapshot());
+
+        // A late callback from the dead session changes nothing.
+        host.revision = 6;
+        assert!(!rt.published_host.lock().unwrap().accept(1, host.clone()));
+
+        host.revision = 1;
+        assert!(rt.published_host.lock().unwrap().accept(2, host));
+        assert_eq!(rt.current_snapshot().host_error, None);
+
+        // So does a late report about it.
+        assert!(!rt.published_host.lock().unwrap().mark_down(1, code));
+        assert_eq!(rt.current_snapshot().host_error, None);
+    }
+
+    #[test]
+    fn a_host_that_never_spawned_can_still_come_up() {
+        let rt = build_runtime();
+        let code = EasyVirtualDisplayErrorCode::NativeHostUnavailable;
+        assert!(rt.published_host.lock().unwrap().mark_down(0, code));
+        assert_eq!(rt.current_snapshot().host_error, Some(code));
 
         let mut host = empty_host_snapshot();
         host.revision = 1;
         assert!(rt.published_host.lock().unwrap().accept(1, host));
-        assert_eq!(rt.host_start_error(), None);
-
-        rt.record_host_start_error(code);
-        assert_eq!(rt.host_start_error(), None);
+        assert_eq!(rt.current_snapshot().host_error, None);
     }
 
     #[test]
@@ -344,7 +374,7 @@ mod tests {
             session_id: 1,
             snapshot: empty_host_snapshot(),
             seq: 0,
-            start_error: None,
+            error: None,
         };
         let mut revision_two = empty_host_snapshot();
         revision_two.revision = 2;

@@ -29,6 +29,7 @@ const makeSnapshot = (hostOverrides: Partial<AppSnapshot['host']> = {}): AppSnap
   effectiveLanguage: 'en',
   openViewers: [],
   fallbackError: null,
+  hostError: null,
   seq: 1
 })
 

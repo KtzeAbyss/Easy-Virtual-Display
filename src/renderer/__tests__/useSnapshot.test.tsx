@@ -27,7 +27,8 @@ const makeSnapshot = (overrides: Partial<AppSnapshot['host']> = {}, seq = 1): Ap
   },
   effectiveLanguage: 'en',
   openViewers: [],
-  fallbackError: null
+  fallbackError: null,
+  hostError: null
 })
 
 const createWrapper = (): React.FC<{ children: React.ReactNode }> => {

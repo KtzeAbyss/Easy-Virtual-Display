@@ -65,6 +65,9 @@ function App(): React.JSX.Element {
   if (isError || !snapshot) {
     return <ConnectionErrorScreen error={error} onRetry={() => refetch()} />
   }
+  if (snapshot.hostError) {
+    return <ConnectionErrorScreen error={{ code: snapshot.hostError }} onRetry={() => refetch()} />
+  }
 
   const handleThemeChange = (theme: AppTheme): void => {
     window.easyVirtualDisplay.updateSettings({ theme }).catch((error: unknown) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithI18n, screen } from './test-utils'
 import App from '../App'
+import { EMPTY_APP_SNAPSHOT } from '../../shared'
 
 const { mockUseSnapshot } = vi.hoisted(() => ({
   mockUseSnapshot: vi.fn()
@@ -47,5 +48,23 @@ describe('App', () => {
     renderWithI18n(<App />)
 
     expect(screen.getByText('.NET 8 Runtime (x64) is not installed')).toBeInTheDocument()
+  })
+
+  it('offers a retry instead of stale state once the host is down', () => {
+    const refetch = vi.fn()
+    mockUseSnapshot.mockReturnValue({
+      data: { ...EMPTY_APP_SNAPSHOT, hostError: 'native_host_unavailable' },
+      error: null,
+      isLoading: false,
+      isError: false,
+      refetch
+    })
+
+    renderWithI18n(<App />)
+
+    expect(screen.getByText('Native host is unavailable')).toBeInTheDocument()
+    expect(screen.queryByTestId('displays-panel')).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Retry' }).click()
+    expect(refetch).toHaveBeenCalledOnce()
   })
 })

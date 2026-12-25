@@ -91,6 +91,8 @@ export interface AppSnapshot {
   openViewers: number[]
   /** Why the fallback display could not be added; cleared once it is no longer needed. */
   fallbackError: EasyVirtualDisplayErrorCode | null
+  /** Why the host is not running; `host` is then an empty placeholder. */
+  hostError: EasyVirtualDisplayErrorCode | null
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -120,5 +122,6 @@ export const EMPTY_APP_SNAPSHOT: AppSnapshot = {
   settings: DEFAULT_APP_SETTINGS,
   effectiveLanguage: 'en',
   openViewers: [],
-  fallbackError: null
+  fallbackError: null,
+  hostError: null
 }

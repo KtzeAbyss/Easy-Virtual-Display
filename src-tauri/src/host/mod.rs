@@ -40,6 +40,9 @@ struct RunningHandles {
     writer_tx: mpsc::UnboundedSender<WriterRequest>,
     kill_signal: Option<oneshot::Sender<()>>,
     stopped_rx: Option<oneshot::Receiver<()>>,
+    /// Startup finished, so an exit from here on is reported to the exit listener. Before
+    /// that, `start()` itself reports the failure.
+    ready: bool,
     /// Session id this set of handles belongs to. If the backend has been re-started since,
     /// callers should treat these handles as stale.
     session_id: u64,
@@ -47,6 +50,10 @@ struct RunningHandles {
 
 pub type CommandFactory = Arc<dyn Fn() -> HostCommand + Send + Sync>;
 pub type SnapshotBroadcaster = Arc<dyn Fn(u64, &HostSnapshot) + Send + Sync>;
+/// Called with the session id whenever a start fails.
+pub type StartFailureListener = Arc<dyn Fn(u64, &EasyVirtualDisplayError) + Send + Sync>;
+/// Called with the session id when a running host exits without having been stopped.
+pub type ExitListener = Arc<dyn Fn(u64, &EasyVirtualDisplayError) + Send + Sync>;
 
 /// Cross-platform JSON-RPC client around a stdio sidecar. Spawns the host process,
 /// pumps requests/responses, and exposes the platform-neutral surface that maps to
@@ -63,6 +70,8 @@ pub struct StdioJsonRpcBackend {
     /// emit `snapshot-changed` to the renderer. Decoupled from `state.listeners` so the
     /// Tauri AppHandle dependency stays out of the testable state machine.
     snapshot_broadcaster: Arc<std::sync::Mutex<Option<SnapshotBroadcaster>>>,
+    start_failure_listener: std::sync::Mutex<Option<StartFailureListener>>,
+    exit_listener: Arc<std::sync::Mutex<Option<ExitListener>>>,
 }
 
 impl StdioJsonRpcBackend {
@@ -73,12 +82,26 @@ impl StdioJsonRpcBackend {
             command_factory,
             start_lock: Arc::new(Mutex::new(())),
             snapshot_broadcaster: Arc::new(std::sync::Mutex::new(None)),
+            start_failure_listener: std::sync::Mutex::new(None),
+            exit_listener: Arc::new(std::sync::Mutex::new(None)),
         })
     }
 
     pub fn set_snapshot_broadcaster(&self, broadcaster: SnapshotBroadcaster) {
         if let Ok(mut guard) = self.snapshot_broadcaster.lock() {
             *guard = Some(broadcaster);
+        }
+    }
+
+    pub fn set_start_failure_listener(&self, listener: StartFailureListener) {
+        if let Ok(mut guard) = self.start_failure_listener.lock() {
+            *guard = Some(listener);
+        }
+    }
+
+    pub fn set_exit_listener(&self, listener: ExitListener) {
+        if let Ok(mut guard) = self.exit_listener.lock() {
+            *guard = Some(listener);
         }
     }
 
@@ -112,6 +135,20 @@ impl StdioJsonRpcBackend {
             }
         }
 
+        let result = self.start_session().await;
+        if let Err(err) = &result {
+            let session_id = self.state.lock().await.active_session_id;
+            if let Ok(listener) = self.start_failure_listener.lock() {
+                if let Some(report) = listener.as_ref() {
+                    report(session_id, err);
+                }
+            }
+        }
+        result
+    }
+
+    /// Callers hold `start_lock` and have checked that no session is running.
+    async fn start_session(self: &Arc<Self>) -> Result<(), EasyVirtualDisplayError> {
         let cmd = (self.command_factory)();
         let mut builder = Command::new(&cmd.program);
         builder
@@ -166,6 +203,7 @@ impl StdioJsonRpcBackend {
                 writer_tx: writer_tx.clone(),
                 kill_signal: Some(kill_tx),
                 stopped_rx: Some(stopped_rx),
+                ready: false,
                 session_id,
             });
         }
@@ -189,6 +227,7 @@ impl StdioJsonRpcBackend {
             stopped_tx,
             self.state.clone(),
             self.handles.clone(),
+            self.exit_listener.clone(),
             session_id,
         ));
 
@@ -200,7 +239,15 @@ impl StdioJsonRpcBackend {
         {
             Ok(initial) => {
                 self.apply_initial_snapshot(session_id, initial).await;
-                Ok(())
+                match self.handles.lock().await.as_mut() {
+                    Some(h) if h.session_id == session_id => {
+                        h.ready = true;
+                        Ok(())
+                    }
+                    _ => Err(native_host_unavailable(
+                        "The native host exited during startup.",
+                    )),
+                }
             }
             Err(err) => {
                 let stderr_text = {
@@ -517,17 +564,19 @@ async fn exit_task(
     stopped_tx: oneshot::Sender<()>,
     state: Arc<Mutex<BackendState>>,
     handles: Arc<Mutex<Option<RunningHandles>>>,
+    exit_listener: Arc<std::sync::Mutex<Option<ExitListener>>>,
     session_id: u64,
 ) {
-    let exit_status = tokio::select! {
-        result = child.wait() => result,
+    let (exit_status, stopped) = tokio::select! {
+        biased;
         _ = kill_rx => {
             // Best-effort graceful: ask the child to die, then give it a moment.
             let _ = child.kill().await;
             // child.kill() also reaps via wait, but we wait again to be sure.
             sleep(Duration::from_millis(50)).await;
-            child.wait().await
+            (child.wait().await, true)
         }
+        result = child.wait() => (result, false),
     };
 
     let code = exit_status.ok().and_then(|s| s.code());
@@ -540,20 +589,30 @@ async fn exit_task(
     {
         let mut state_guard = state.lock().await;
         if state_guard.active_session_id == session_id {
-            state_guard.reject_all_pending(exit_err);
+            state_guard.reject_all_pending(exit_err.clone());
         }
     }
 
+    let mut was_ready = false;
     {
         let mut handles_guard = handles.lock().await;
         if let Some(h) = handles_guard.as_ref() {
             if h.session_id == session_id {
+                was_ready = h.ready;
                 *handles_guard = None;
             }
         }
     }
 
     let _ = stopped_tx.send(());
+
+    if was_ready && !stopped {
+        if let Ok(listener) = exit_listener.lock() {
+            if let Some(report) = listener.as_ref() {
+                report(session_id, &exit_err);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -607,6 +666,89 @@ mod tests {
         backend.apply_initial_snapshot(session_id, initial).await;
 
         assert_eq!(*seen.lock().expect("seen poisoned"), Some((session_id, 7)));
+    }
+
+    #[cfg(windows)]
+    type Events = mpsc::UnboundedReceiver<(&'static str, u64)>;
+
+    /// A stand-in host that answers the startup request, runs `then`, and exits.
+    #[cfg(windows)]
+    fn stub_backend(then: &'static str) -> (Arc<StdioJsonRpcBackend>, Events) {
+        let mut snapshot = empty_host_snapshot();
+        snapshot.revision = 1;
+        let reply = serde_json::json!({ "jsonrpc": "2.0", "id": -1, "result": snapshot });
+        let script = format!(
+            "$id = ([Console]::In.ReadLine() | ConvertFrom-Json).id; \
+             [Console]::WriteLine($env:REPLY.Replace('-1', $id)); {then}"
+        );
+        let backend = StdioJsonRpcBackend::new(
+            Arc::new(move || HostCommand {
+                program: "powershell.exe".into(),
+                args: vec![
+                    "-NoProfile".into(),
+                    "-NonInteractive".into(),
+                    "-Command".into(),
+                    script.clone(),
+                ],
+                cwd: std::env::temp_dir(),
+                env: std::collections::HashMap::from([("REPLY".into(), reply.to_string())]),
+            }),
+            empty_host_snapshot(),
+        );
+        let (tx, rx) = mpsc::unbounded_channel();
+        let failure_tx = tx.clone();
+        backend.set_start_failure_listener(Arc::new(move |session_id, _| {
+            let _ = failure_tx.send(("start failed", session_id));
+        }));
+        backend.set_exit_listener(Arc::new(move |session_id, _| {
+            let _ = tx.send(("exited", session_id));
+        }));
+        (backend, rx)
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn an_unexpected_exit_is_reported_and_the_host_can_start_again() {
+        let (backend, mut events) = stub_backend("Start-Sleep 1; exit 3");
+        backend.start().await.expect("first start");
+        assert_eq!(events.recv().await, Some(("exited", 1)));
+
+        backend.start().await.expect("second start");
+        assert_eq!(events.recv().await, Some(("exited", 2)));
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn stopping_the_host_is_not_reported_as_an_exit() {
+        let (backend, mut events) = stub_backend("Start-Sleep 60");
+        backend.start().await.expect("start");
+        backend.stop().await.expect("stop");
+        assert!(backend.handles.lock().await.is_none());
+        assert!(events.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn a_failed_start_is_reported_once() {
+        let backend = StdioJsonRpcBackend::new(
+            Arc::new(|| HostCommand {
+                program: "easy-virtual-display-no-such-host".into(),
+                args: vec![],
+                cwd: std::env::temp_dir(),
+                env: std::collections::HashMap::new(),
+            }),
+            empty_host_snapshot(),
+        );
+        let reports = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = Arc::clone(&reports);
+        backend.set_start_failure_listener(Arc::new(move |session_id, err| {
+            seen.lock().unwrap().push((session_id, err.code));
+        }));
+
+        assert!(backend.start().await.is_err());
+        assert_eq!(
+            *reports.lock().unwrap(),
+            vec![(0, EasyVirtualDisplayErrorCode::NativeHostUnavailable)]
+        );
     }
 
     #[tokio::test]
