@@ -34,12 +34,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable
+          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           workspaces: src-tauri -> target
 
       - run: npm ci
+
+      - name: Formatting
+        run: npx prettier --check .
+
+      - name: Rust formatting
+        working-directory: src-tauri
+        run: cargo fmt --check
 
       - name: Typecheck
         run: npm run typecheck
@@ -61,3 +69,7 @@ jobs:
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test --lib --locked
+
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
