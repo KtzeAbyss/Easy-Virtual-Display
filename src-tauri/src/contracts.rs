@@ -104,8 +104,10 @@ pub struct HostSnapshot {
     pub parent_gpu: ParentGpu,
 }
 
+/// A missing key falls back to its default on its own, so adding a setting does not discard
+/// the ones an older version saved.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
     pub launch_on_login: bool,
     pub close_to_tray: bool,
@@ -170,6 +172,12 @@ pub struct AppSettingsPatch {
     pub keep_screen_on: Option<bool>,
     pub theme: Option<AppTheme>,
     pub language: Option<AppLanguage>,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        default_app_settings()
+    }
 }
 
 pub fn default_app_settings() -> AppSettings {
@@ -286,6 +294,21 @@ mod tests {
 
         let back: HostSnapshot = serde_json::from_str(&json).unwrap();
         assert_eq!(back, s);
+    }
+
+    #[test]
+    fn settings_saved_without_a_newer_key_are_kept() {
+        let saved = r#"{"closeToTray":false,"keepScreenOn":true,"theme":"dark"}"#;
+        let settings: AppSettings = serde_json::from_str(saved).unwrap();
+        assert_eq!(
+            settings,
+            AppSettings {
+                close_to_tray: false,
+                keep_screen_on: true,
+                theme: AppTheme::Dark,
+                ..default_app_settings()
+            }
+        );
     }
 
     #[test]
