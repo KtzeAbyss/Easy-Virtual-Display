@@ -4,7 +4,9 @@
 //! with them any streaming session, so it always starts from a click. State travels in the
 //! app snapshot, which keeps the tray and the window in step.
 
-use std::time::{Duration, Instant};
+use std::path::Path;
+use std::time::{Duration, Instant, SystemTime};
+use std::{fs, io};
 
 use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -42,8 +44,16 @@ pub fn watch(app: &AppHandle<Wry>) {
         return;
     }
     let app = app.clone();
+    let started = SystemTime::now();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_CHECK_DELAY).await;
+        // By now the installer that started this version has ended and released its file.
+        let app_name = app.package_info().name.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            remove_old_installers(&std::env::temp_dir(), &app_name, started);
+        })
+        .await;
+
         let mut last_check: Option<Instant> = None;
         loop {
             let due = last_check.is_none_or(|last| last.elapsed() >= CHECK_INTERVAL);
@@ -237,6 +247,55 @@ fn percent(received: u64, total: Option<u64>) -> Option<u8> {
     Some((received.min(total) * 100 / total) as u8)
 }
 
+/// The updater plugin leaves each installer in the temp folder, as it has to outlive the app
+/// that starts it. Only folders from before `started` go, so an update in progress is safe.
+/// Whatever cannot be removed is left for the next start.
+fn remove_old_installers(temp: &Path, app_name: &str, started: SystemTime) {
+    let Ok(entries) = fs::read_dir(temp) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(installer) = name.to_str().and_then(|dir| installer_in(dir, app_name)) else {
+            continue;
+        };
+        // This metadata does not follow links, so a linked folder is not a folder here.
+        let is_old = entry.metadata().is_ok_and(|meta| {
+            meta.is_dir() && meta.modified().is_ok_and(|modified| modified < started)
+        });
+        if is_old {
+            if let Err(error) = remove_installer_dir(&entry.path(), &installer) {
+                eprintln!("Could not remove an old installer: {error}");
+            }
+        }
+    }
+}
+
+/// The installer's file name if `dir` is named the way the plugin does it:
+/// `<app>-<version>-updater-<random>`, holding `<app>-<version>-installer.exe`.
+fn installer_in(dir: &str, app_name: &str) -> Option<String> {
+    let (version, random) = dir
+        .strip_prefix(app_name)?
+        .strip_prefix('-')?
+        .rsplit_once("-updater-")?;
+    let plausible = version.starts_with(|c: char| c.is_ascii_digit())
+        && !random.is_empty()
+        && random.chars().all(|c| c.is_ascii_alphanumeric());
+    plausible.then(|| format!("{app_name}-{version}-installer.exe"))
+}
+
+/// Leaves the folder alone if it holds anything but the installer.
+fn remove_installer_dir(dir: &Path, installer: &str) -> io::Result<()> {
+    let files = fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>()?;
+    if files.iter().any(|file| file.file_name() != installer) {
+        return Ok(());
+    }
+    for file in files {
+        fs::remove_file(file.path())?;
+    }
+    fs::remove_dir(dir)
+}
+
 fn active_displays(runtime: &AppRuntime) -> usize {
     let host = runtime.published_host();
     host.displays.iter().filter(|d| d.active).count()
@@ -346,5 +405,133 @@ mod tests {
             release_page(&UpdateState::available("0.3.0".into())),
             format!("{RELEASES_URL}/tag/v0.3.0")
         );
+    }
+
+    const APP: &str = "EasyVirtualDisplay";
+
+    /// A stand-in for the temp folder, removed again when the test ends.
+    struct TempFolder(std::path::PathBuf);
+
+    impl TempFolder {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!("evd-test-{}", uuid::Uuid::new_v4()));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        fn add(&self, dir: &str, files: &[&str]) -> std::path::PathBuf {
+            let path = self.0.join(dir);
+            fs::create_dir(&path).unwrap();
+            for file in files {
+                fs::write(path.join(file), "x").unwrap();
+            }
+            path
+        }
+
+        fn clean(&self) {
+            let later = SystemTime::now() + Duration::from_secs(60);
+            remove_old_installers(&self.0, APP, later);
+        }
+    }
+
+    impl Drop for TempFolder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn installers_of_earlier_updates_are_removed() {
+        let temp = TempFolder::new();
+        let stable = temp.add(
+            "EasyVirtualDisplay-0.3.0-updater-nwKcpV",
+            &["EasyVirtualDisplay-0.3.0-installer.exe"],
+        );
+        let beta = temp.add(
+            "EasyVirtualDisplay-0.4.0-beta.1-updater-fv4Oz8",
+            &["EasyVirtualDisplay-0.4.0-beta.1-installer.exe"],
+        );
+        let empty = temp.add("EasyVirtualDisplay-0.3.0-updater-a1B2c3", &[]);
+
+        temp.clean();
+
+        assert!(!stable.exists() && !beta.exists() && !empty.exists());
+    }
+
+    #[test]
+    fn anything_else_in_the_temp_folder_stays() {
+        let temp = TempFolder::new();
+        let installer = "EasyVirtualDisplay-0.3.0-installer.exe";
+        let kept = [
+            // Another app, a missing version, and names the plugin would not produce.
+            temp.add("OtherApp-0.3.0-updater-nwKcpV", &[installer]),
+            temp.add("EasyVirtualDisplay-updater-nwKcpV", &[installer]),
+            temp.add("EasyVirtualDisplay-0.3.0-updater-", &[installer]),
+            temp.add("EasyVirtualDisplay-0.3.0-updater-my notes", &[installer]),
+            temp.add("EasyVirtualDisplay-0.3.0", &[installer]),
+            // The right name, but not only the installer inside.
+            temp.add(
+                "EasyVirtualDisplay-0.3.0-updater-aaaaaa",
+                &[installer, "notes.txt"],
+            ),
+            temp.add(
+                "EasyVirtualDisplay-0.3.0-updater-bbbbbb",
+                &["EasyVirtualDisplay-0.2.0-installer.exe"],
+            ),
+        ];
+        let file = temp.0.join("EasyVirtualDisplay-0.3.0-updater-cccccc");
+        fs::write(&file, "x").unwrap();
+
+        temp.clean();
+
+        for dir in kept {
+            assert!(fs::read_dir(&dir).unwrap().count() > 0, "{dir:?}");
+        }
+        assert_eq!(
+            fs::read_dir(temp.0.join("EasyVirtualDisplay-0.3.0-updater-aaaaaa"))
+                .unwrap()
+                .count(),
+            2
+        );
+        assert!(file.exists());
+    }
+
+    #[test]
+    fn an_update_started_by_this_process_is_left_alone() {
+        let temp = TempFolder::new();
+        let started = SystemTime::now() - Duration::from_secs(60);
+        let current = temp.add(
+            "EasyVirtualDisplay-0.3.0-updater-nwKcpV",
+            &["EasyVirtualDisplay-0.3.0-installer.exe"],
+        );
+
+        remove_old_installers(&temp.0, APP, started);
+
+        assert!(current
+            .join("EasyVirtualDisplay-0.3.0-installer.exe")
+            .exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_installer_is_left_for_the_next_start() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let temp = TempFolder::new();
+        let name = "EasyVirtualDisplay-0.3.0-installer.exe";
+        let locked = temp.add("EasyVirtualDisplay-0.3.0-updater-aaaaaa", &[name]);
+        let free = temp.add("EasyVirtualDisplay-0.3.0-updater-bbbbbb", &[name]);
+        let handle = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(locked.join(name))
+            .unwrap();
+
+        temp.clean();
+        assert!(locked.join(name).exists() && !free.exists());
+
+        drop(handle);
+        temp.clean();
+        assert!(!locked.exists());
     }
 }
